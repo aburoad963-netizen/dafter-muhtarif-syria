@@ -1,0 +1,18 @@
+{
+  "name": "dafter-muhtarif-syria",
+  "version": "1.0.0",
+  "description": "دفتر محترف سوريا — offline debt ledger app",
+  "scripts": {
+    "test": "node --test \"www/tests/*.test.js\"",
+    "sync:android": "npx cap sync android",
+    "open:android": "npx cap open android"
+  },
+  "author": "Basel Mohammed Al-Kabor",
+  "license": "UNLICENSED",
+  "type": "commonjs",
+  "dependencies": {
+    "@capacitor/android": "^8.6.2",
+    "@capacitor/cli": "^8.6.2",
+    "@capacitor/core": "^8.6.2"
+  }
+}
