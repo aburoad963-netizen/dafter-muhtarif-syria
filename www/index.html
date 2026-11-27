@@ -984,11 +984,12 @@
                   </svg>
                   <span>Google Drive (عبر تطبيق أندرويد)</span>
                 </span>
+                <button type="button" onclick="pickGoogleAccountForDrive()" class="text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-blue-50 dark:bg-blue-950 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 cursor-pointer" id="drive-account-badge">لم يتم اختيار حساب</button>
               </div>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <button type="button" onclick="exportBackupJSON()" class="h-11 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black transition flex items-center justify-center gap-2 cursor-pointer">
+                <button type="button" onclick="backupToDrive()" class="h-11 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black transition flex items-center justify-center gap-2 cursor-pointer">
                   <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
-                  <span>مشاركة/حفظ إلى Drive</span>
+                  <span>رفع نسخة إلى Drive</span>
                 </button>
                 <button type="button" onclick="restoreFromDrive()" class="h-11 px-3 rounded-xl bg-white dark:bg-slate-800 hover:bg-blue-100/70 text-blue-800 dark:text-blue-300 border border-blue-300 dark:border-slate-700 text-xs font-black transition flex items-center justify-center gap-2 cursor-pointer">
                   <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
@@ -996,7 +997,7 @@
                 </button>
               </div>
               <div id="drive-backups-list" class="space-y-1.5"></div>
-              <p class="text-[11px] font-bold text-slate-500 dark:text-slate-400">"مشاركة/حفظ إلى Drive" يصدِّر نسخة مشفّرة ويفتح قائمة المشاركة في أندرويد لاختيار Google Drive؛ "استعادة من Drive" يعرض نسخك المحفوظة هناك مسبقاً.</p>
+              <p class="text-[11px] font-bold text-slate-500 dark:text-slate-400">اختر حساب Google أولاً، ثم "رفع نسخة إلى Drive" يرفع نسخة مشفّرة مباشرة إلى حسابك؛ "استعادة من Drive" يعرض نسخك المحفوظة هناك مسبقاً.</p>
             </div>
 
             <button type="button" onclick="restoreLastSnapshotBeforeRestore()" class="w-full h-10 px-3 rounded-xl bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-[11px] font-extrabold transition cursor-pointer">

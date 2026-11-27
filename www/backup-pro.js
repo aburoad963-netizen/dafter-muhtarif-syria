@@ -133,7 +133,7 @@
             a.click();
             document.body.removeChild(a);
             URL.revokeObjectURL(url);
-            try { if (root.AndroidNative && typeof AndroidNative.shareBackupFile === 'function') AndroidNative.shareBackupFile(text); } catch (e) {}
+            try { if (root.AndroidNative && typeof AndroidNative.shareBackupFile === 'function') AndroidNative.shareBackupFile(`daftar-muhtarif-syria-encrypted-${todayISO()}.json`, text); } catch (e) {}
             try { showToast('تم تصدير نسخة احتياطية مشفّرة بنجاح'); } catch (e) {}
         } catch (e) {
             try { showToast('تعذر إنشاء النسخة المشفّرة', true); } catch (e2) {}
@@ -182,11 +182,74 @@
         }
     };
 
-    /* ---------- Google Drive (عبر الجسر الأصلي للأندرويد، Task 9) ---------- */
+    /* ---------- Google Drive (عبر الجسر الأصلي للأندرويد، Task 9) ----------
+       يتطلب اختيار حساب Google أولاً (pickGoogleAccount)؛ الإيميل المختار
+       يُحفظ هنا (driveEmail) ويُمرَّر مع كل استدعاء Drive لاحق، مطابقاً
+       لتوقيع AndroidNative الحقيقي: shareBackupFile(fileName, content)،
+       listDriveBackupFiles(email)، downloadDriveBackupFile(email, fileId)،
+       uploadToDrive(email, fileName, jsonContent). */
+    const DRIVE_EMAIL_KEY = 'dm_drive_email_v1';
+    let driveEmail = '';
+    try { driveEmail = localStorage.getItem(DRIVE_EMAIL_KEY) || ''; } catch (e) {}
+
+    function driveEmailBadge() {
+        const el = document.getElementById('drive-account-badge');
+        if (el) el.textContent = driveEmail ? driveEmail : 'لم يتم اختيار حساب';
+    }
+
+    function pickGoogleAccountForDrive() {
+        try {
+            if (root.AndroidNative && typeof AndroidNative.pickGoogleAccount === 'function') {
+                AndroidNative.pickGoogleAccount();
+            } else {
+                showToast('اختيار حساب Google متاح داخل تطبيق أندرويد فقط', true);
+            }
+        } catch (e) {
+            try { showToast('تعذر فتح قائمة حسابات Google', true); } catch (e2) {}
+        }
+    }
+    root.pickGoogleAccountForDrive = pickGoogleAccountForDrive;
+
+    /* يستدعيه الجسر الأصلي بعد اختيار المستخدم حساب Google */
+    root.onAndroidGoogleAccountSelected = function onAndroidGoogleAccountSelected(email) {
+        driveEmail = email || '';
+        try { localStorage.setItem(DRIVE_EMAIL_KEY, driveEmail); } catch (e) {}
+        driveEmailBadge();
+        if (driveEmail) { try { showToast('تم اختيار حساب Google بنجاح'); } catch (e) {} }
+    };
+
+    async function backupToDrive() {
+        if (!driveEmail) { pickGoogleAccountForDrive(); return; }
+        const password = pwValue();
+        if (!password) { try { showToast('أدخل كلمة سر للنسخة المشفّرة أولاً', true); } catch (e) {} return; }
+        try {
+            if (!(root.AndroidNative && typeof AndroidNative.uploadToDrive === 'function')) {
+                showToast('رفع النسخة إلى Drive متاح داخل تطبيق أندرويد فقط', true);
+                return;
+            }
+            const env = await encryptData(appState, password);
+            const text = JSON.stringify(env);
+            AndroidNative.uploadToDrive(driveEmail, `Daftar_Backup_${todayISO()}.json`, text);
+        } catch (e) {
+            try { showToast('تعذر إنشاء النسخة المشفّرة', true); } catch (e2) {}
+        }
+    }
+    root.backupToDrive = backupToDrive;
+
+    root.onAndroidDriveSyncSuccess = function onAndroidDriveSyncSuccess() {
+        try { showToast('تم رفع النسخة الاحتياطية إلى Google Drive بنجاح'); } catch (e) {}
+    };
+    root.onAndroidDriveSyncError = function onAndroidDriveSyncError(message) {
+        try { showToast(message || 'تعذر رفع النسخة إلى Google Drive', true); } catch (e) {}
+    };
+
+    document.addEventListener('DOMContentLoaded', driveEmailBadge);
+
     function restoreFromDrive() {
+        if (!driveEmail) { pickGoogleAccountForDrive(); return; }
         try {
             if (root.AndroidNative && typeof AndroidNative.listDriveBackupFiles === 'function') {
-                AndroidNative.listDriveBackupFiles();
+                AndroidNative.listDriveBackupFiles(driveEmail);
             } else {
                 showToast('ميزة Google Drive متاحة داخل تطبيق أندرويد فقط', true);
             }
@@ -209,9 +272,14 @@
             </button>`).join('');
         host.querySelectorAll('[data-file-id]').forEach(btn => {
             btn.onclick = () => {
-                try { if (root.AndroidNative && typeof AndroidNative.downloadDriveBackupFile === 'function') AndroidNative.downloadDriveBackupFile(btn.getAttribute('data-file-id')); } catch (e) {}
+                try { if (root.AndroidNative && typeof AndroidNative.downloadDriveBackupFile === 'function') AndroidNative.downloadDriveBackupFile(driveEmail, btn.getAttribute('data-file-id')); } catch (e) {}
             };
         });
+    };
+
+    /* يستدعيه الجسر الأصلي عند تعذّر جلب قائمة ملفات Drive */
+    root.onDriveBackupsError = function onDriveBackupsError(message) {
+        try { showToast(message || 'تعذر جلب نسخ Google Drive', true); } catch (e) {}
     };
 
     /* يستدعيه الجسر الأصلي بعد تنزيل ملف من Drive (نص JSON، قد يكون مشفّراً أو عادياً) */
