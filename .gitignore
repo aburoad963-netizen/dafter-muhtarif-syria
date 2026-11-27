@@ -1,0 +1,17 @@
+node_modules/
+android/keystore.properties
+*.jks
+*.keystore
+android/app/build/
+android/build/
+android/.gradle/
+android/local.properties
+
+*.apk
+*.aab
+
+releases/
+
+# سرّ التفعيل (لا يُرفع أبداً)
+www/license-secret.js
+tools/license-secret.hex.txt
