@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>دفتر محترف سوريا | نظام إدارة الديون وصناديق الحسابات</title>
 
   <!-- Tailwind CSS -->
@@ -45,6 +45,16 @@
       font-family: 'Cairo', sans-serif;
       -webkit-tap-highlight-color: transparent;
       overscroll-behavior-y: contain;
+      padding-bottom: max(0px, env(safe-area-inset-bottom));
+    }
+
+    header {
+      padding-top: max(0px, env(safe-area-inset-top));
+    }
+
+    #pin-lock-screen {
+      padding-top: max(1.25rem, env(safe-area-inset-top));
+      padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
     }
 
     /* منع التكبير التلقائي على هواتف الأندرويد والآيفون عند التركيز على الحقول */
