@@ -1238,67 +1238,109 @@ function syncPresetDropdownWithInput(val) {
 
 function openSettingsModal() {
   const currentSym = getLocalCurrencySymbol();
-  document.getElementById('set-localCurrencySymbol').value = currentSym;
-  syncPresetDropdownWithInput(currentSym);
+  const symbolInput = document.getElementById('set-localCurrencySymbol');
+  if (symbolInput) {
+    symbolInput.value = currentSym;
+    syncPresetDropdownWithInput(currentSym);
+  }
 
-  document.getElementById('set-companyName').value = appState.settings.companyName || '';
-  document.getElementById('set-companyPhone').value = appState.settings.companyPhone || '';
-  document.getElementById('set-companyFooter').value = appState.settings.companyFooter || '';
-  document.getElementById('set-gdriveEmail').value = appState.settings.gdriveEmail || '';
-  document.getElementById('set-gdriveClientId').value = appState.settings.gdriveClientId || '';
+  const nameEl = document.getElementById('set-companyName');
+  if (nameEl) nameEl.value = appState.settings.companyName || '';
+
+  const phoneEl = document.getElementById('set-companyPhone');
+  if (phoneEl) phoneEl.value = appState.settings.companyPhone || '';
+
+  const footerEl = document.getElementById('set-companyFooter');
+  if (footerEl) footerEl.value = appState.settings.companyFooter || '';
+
+  const emailEl = document.getElementById('set-gdriveEmail');
+  if (emailEl) emailEl.value = appState.settings.gdriveEmail || '';
+
+  const clientEl = document.getElementById('set-gdriveClientId');
+  if (clientEl) clientEl.value = appState.settings.gdriveClientId || '';
 
   updateLiveInvoicePreview();
   updateGDriveStatusUI();
 
   const modal = document.getElementById('settingsModal');
-  modal.classList.remove('hidden');
-  modal.classList.add('flex');
+  if (modal) {
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+  }
 }
 
 function closeSettingsModal() {
   const modal = document.getElementById('settingsModal');
-  modal.classList.add('hidden');
-  modal.classList.remove('flex');
+  if (modal) {
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+  }
 }
 
 function updateLiveInvoicePreview() {
-  const name = document.getElementById('set-companyName').value.trim() || 'اسم الشركة / المتجر';
-  const phone = document.getElementById('set-companyPhone').value.trim() || '+963 9XX XXX XXX';
-  const footer = document.getElementById('set-companyFooter').value.trim() || 'ملاحظة أسفل الفاتورة';
+  const nameEl = document.getElementById('set-companyName');
+  const phoneEl = document.getElementById('set-companyPhone');
+  const footerEl = document.getElementById('set-companyFooter');
 
-  document.getElementById('preview-inv-name').textContent = name;
-  document.getElementById('preview-inv-phone').textContent = phone;
-  document.getElementById('preview-inv-footer').textContent = footer;
+  const name = (nameEl && nameEl.value.trim()) || 'اسم الشركة / المتجر';
+  const phone = (phoneEl && phoneEl.value.trim()) || '+963 9XX XXX XXX';
+  const footer = (footerEl && footerEl.value.trim()) || 'ملاحظة أسفل الفاتورة';
+
+  const previewName = document.getElementById('preview-inv-name');
+  if (previewName) previewName.textContent = name;
+
+  const previewPhone = document.getElementById('preview-inv-phone');
+  if (previewPhone) previewPhone.textContent = phone;
+
+  const previewFooter = document.getElementById('preview-inv-footer');
+  if (previewFooter) previewFooter.textContent = footer;
 }
 
 function saveProgramSettings() {
-  const newLocalSymbol = document.getElementById('set-localCurrencySymbol').value.trim() || 'ل.س';
+  const symbolInput = document.getElementById('set-localCurrencySymbol');
+  const newLocalSymbol = (symbolInput && symbolInput.value.trim()) || 'ل.س';
   appState.settings.localCurrencySymbol = newLocalSymbol;
-  appState.settings.companyName = document.getElementById('set-companyName').value.trim();
-  appState.settings.companyPhone = document.getElementById('set-companyPhone').value.trim();
-  appState.settings.companyFooter = document.getElementById('set-companyFooter').value.trim();
-  appState.settings.gdriveEmail = document.getElementById('set-gdriveEmail').value.trim();
-  appState.settings.gdriveClientId = document.getElementById('set-gdriveClientId').value.trim();
+
+  const nameEl = document.getElementById('set-companyName');
+  if (nameEl) appState.settings.companyName = nameEl.value.trim();
+
+  const phoneEl = document.getElementById('set-companyPhone');
+  if (phoneEl) appState.settings.companyPhone = phoneEl.value.trim();
+
+  const footerEl = document.getElementById('set-companyFooter');
+  if (footerEl) appState.settings.companyFooter = footerEl.value.trim();
+
+  const emailEl = document.getElementById('set-gdriveEmail');
+  if (emailEl) appState.settings.gdriveEmail = emailEl.value.trim();
+
+  const clientEl = document.getElementById('set-gdriveClientId');
+  if (clientEl) appState.settings.gdriveClientId = clientEl.value.trim();
 
   saveState();
   refreshEntireUI();
   if (activePersonId) refreshPersonBoxContent();
+  closeSettingsModal();
   showToast(`تم حفظ الإعدادات وتحديث رمز العملة (${newLocalSymbol})`);
 }
 
 function updateGDriveStatusUI() {
   const syncEl = document.getElementById('gdrive-last-sync');
   const detailsEl = document.getElementById('gdrive-backup-details');
+  if (!syncEl && !detailsEl) return;
   const cloudSnapshot = JSON.parse(localStorage.getItem(GDRIVE_CLOUD_STORAGE_KEY) || 'null');
 
-  syncEl.textContent = appState.settings.lastDriveSync
-    ? `آخر مزامنة سحابية: ${appState.settings.lastDriveSync}`
-    : 'آخر مزامنة سحابية: لم يتم الحفظ بعد';
+  if (syncEl) {
+    syncEl.textContent = appState.settings.lastDriveSync
+      ? `آخر مزامنة سحابية: ${appState.settings.lastDriveSync}`
+      : 'آخر مزامنة سحابية: لم يتم الحفظ بعد';
+  }
 
-  if (cloudSnapshot && cloudSnapshot.data) {
-    detailsEl.textContent = `نسخة سحابية متوفرة (${cloudSnapshot.data.persons.length} أشخاص، ${cloudSnapshot.data.transactions.length} تدوينة)`;
-  } else {
-    detailsEl.textContent = '';
+  if (detailsEl) {
+    if (cloudSnapshot && cloudSnapshot.data) {
+      detailsEl.textContent = `نسخة سحابية متوفرة (${cloudSnapshot.data.persons.length} أشخاص، ${cloudSnapshot.data.transactions.length} تدوينة)`;
+    } else {
+      detailsEl.textContent = '';
+    }
   }
 }
 
