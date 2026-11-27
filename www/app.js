@@ -1475,4 +1475,5 @@ window.addEventListener('DOMContentLoaded', () => {
   initTheme();
   document.getElementById('tx-date').value = todayISO();
   refreshEntireUI();
+  if (typeof window.initAppPinSecurity === 'function') window.initAppPinSecurity();
 });
