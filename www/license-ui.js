@@ -230,24 +230,13 @@
         return null; /* نسخة Google Play: لا شارة */
     }
     function renderChips() {
-        const isDismissed = ls.get('dm_dismiss_home_trial') === '1';
         for (const id of ['pa-lic-slot-hdr', 'pa-lic-slot-home']) {
             const host = document.getElementById(id); if (!host) continue;
+            if (id === 'pa-lic-slot-home') { host.innerHTML = ''; continue; }
             const m = chipModel(id);
-            if (!m || (m.small && id === 'pa-lic-slot-home') || (id === 'pa-lic-slot-home' && isDismissed)) { host.innerHTML = ''; continue; }
-            if (id === 'pa-lic-slot-home') {
-                host.innerHTML = `<div class="pa-lic-chip-wrap flex items-center justify-between gap-2 w-full p-2.5 px-4 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200 text-xs font-bold transition">
-                    <button type="button" class="flex items-center gap-2 flex-1 text-right font-extrabold hover:opacity-80 transition cursor-pointer" onclick="window.paOpenLicense && window.paOpenLicense()">
-                        <span class="text-sm">${m.ico}</span>
-                        <span>${esc(m.txt)}</span>
-                        <span class="text-[11px] underline text-amber-700 dark:text-amber-300 font-bold mr-auto">تفعيل الآن</span>
-                    </button>
-                    <button type="button" title="إخفاء من الواجهة الرئيسية" onclick="localStorage.setItem('dm_dismiss_home_trial','1'); if(window.PA_LIC_GATE) window.PA_LIC_GATE.touch();" class="w-6 h-6 rounded-full hover:bg-amber-200/60 dark:hover:bg-amber-900/60 flex items-center justify-center text-amber-700 dark:text-amber-300 font-black shrink-0 cursor-pointer">✕</button>
-                </div>`;
-            } else {
-                host.innerHTML = `<button type="button" class="pa-lic-chip lvl-${m.lvl}" title="${esc(m.tip)}"><span aria-hidden="true">${m.ico}</span><span>${esc(m.txt)}</span></button>`;
-                host.querySelector('button').onclick = openActivation;
-            }
+            if (!m) { host.innerHTML = ''; continue; }
+            host.innerHTML = `<button type="button" class="pa-lic-chip lvl-${m.lvl}" title="${esc(m.tip)}"><span aria-hidden="true">${m.ico}</span><span>${esc(m.txt)}</span></button>`;
+            host.querySelector('button').onclick = openActivation;
         }
     }
     function renderBanner() {

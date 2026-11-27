@@ -5,41 +5,28 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>دفتر محترف سوريا | نظام إدارة الديون وصناديق الحسابات</title>
 
-  <!-- Tailwind CSS -->
-  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Local Tailwind CSS Engine (Works 100% Offline without internet) -->
+  <script src="tailwind.js"></script>
 
-  <!-- Google Fonts: Cairo -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Cairo', 'sans-serif'],
-          },
-          colors: {
-            brand: {
-              50: '#eff6ff',
-              100: '#dbeafe',
-              500: '#3b82f6',
-              600: '#2563eb',
-              700: '#1d4ed8',
-              800: '#1e3a8a',
-              900: '#172554',
-            }
-          }
-        }
-      }
-    }
-  </script>
-
+  <!-- Local Cairo Fonts (Works 100% Offline without internet) -->
   <style>
+    @font-face {
+      font-family: 'Cairo';
+      font-style: normal;
+      font-weight: 400;
+      font-display: swap;
+      src: url('cairo-regular.ttf') format('truetype');
+    }
+    @font-face {
+      font-family: 'Cairo';
+      font-style: normal;
+      font-weight: 700;
+      font-display: swap;
+      src: url('cairo-bold.ttf') format('truetype');
+    }
+
     body {
-      font-family: 'Cairo', sans-serif;
+      font-family: 'Cairo', system-ui, -apple-system, sans-serif;
       -webkit-tap-highlight-color: transparent;
       overscroll-behavior-y: contain;
       padding-bottom: max(3.5rem, env(safe-area-inset-bottom));
@@ -79,6 +66,30 @@
       border-radius: 9999px;
     }
   </style>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Cairo', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eff6ff',
+              100: '#dbeafe',
+              500: '#3b82f6',
+              600: '#2563eb',
+              700: '#1d4ed8',
+              800: '#1e3a8a',
+              900: '#172554',
+            }
+          }
+        }
+      }
+    }
+  </script>
 </head>
 <body class="min-h-screen flex flex-col bg-[#f4f6f9] dark:bg-[#0b1120] text-slate-900 dark:text-slate-100 antialiased transition-colors duration-200">
 
@@ -220,7 +231,30 @@
         </div>
       </section>
 
-      <!-- 2. QUICK ADD TRANSACTION FORM -->
+      <!-- 2. SEARCH & FILTER BAR (PLACED RIGHT AFTER GRAND TOTALS FOR FAST ACCESS) -->
+      <section class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-white dark:bg-[#111827] p-3 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
+        <div class="relative flex-1">
+          <svg class="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/></svg>
+          <input type="text" id="search-input" oninput="renderPersonBoxes()" placeholder="بحث بالاسم أو المادة..." class="w-full h-9.5 pl-3 pr-9 text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:border-brand-600" />
+        </div>
+
+        <div class="flex items-center gap-2">
+          <!-- Category Filter Dropdown -->
+          <select id="main-cat-filter" onchange="setCategoryFilter(this.value)" class="h-9.5 px-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-extrabold text-slate-800 dark:text-slate-200 focus:outline-none cursor-pointer">
+            <option value="ALL">كل التصنيفات</option>
+            <!-- Populated dynamically -->
+          </select>
+
+          <!-- Type Balance Filter -->
+          <div class="bg-slate-100 dark:bg-slate-900 p-0.5 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center text-xs font-extrabold">
+            <button onclick="setBalanceFilter('ALL')" id="filter-ALL" class="h-8 px-2.5 rounded-lg bg-brand-800 text-white transition cursor-pointer">الكل</button>
+            <button onclick="setBalanceFilter('لنا')" id="filter-لنا" class="h-8 px-2.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 transition cursor-pointer">لنا</button>
+            <button onclick="setBalanceFilter('علينا')" id="filter-علينا" class="h-8 px-2.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 transition cursor-pointer">علينا</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. QUICK ADD TRANSACTION FORM -->
       <section id="quickAddSection" class="bg-white dark:bg-[#111827] rounded-2xl p-3.5 sm:p-4 border border-slate-200/80 dark:border-slate-800/80 shadow-xs transition-colors">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
           <h3 class="text-xs sm:text-sm font-black text-brand-800 dark:text-blue-400 flex items-center gap-2">
@@ -289,30 +323,7 @@
         </form>
       </section>
 
-      <!-- SEARCH & FILTER BAR -->
-      <section class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-white dark:bg-[#111827] p-3 rounded-2xl border border-slate-200 dark:border-slate-800">
-        <div class="relative flex-1">
-          <svg class="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/></svg>
-          <input type="text" id="search-input" oninput="renderPersonBoxes()" placeholder="بحث بالاسم أو المادة..." class="w-full h-9.5 pl-3 pr-9 text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:border-brand-600" />
-        </div>
-
-        <div class="flex items-center gap-2">
-          <!-- Category Filter Dropdown -->
-          <select id="main-cat-filter" onchange="setCategoryFilter(this.value)" class="h-9.5 px-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-extrabold text-slate-800 dark:text-slate-200 focus:outline-none cursor-pointer">
-            <option value="ALL">كل التصنيفات</option>
-            <!-- Populated dynamically -->
-          </select>
-
-          <!-- Type Balance Filter -->
-          <div class="bg-slate-100 dark:bg-slate-900 p-0.5 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center text-xs font-extrabold">
-            <button onclick="setBalanceFilter('ALL')" id="filter-ALL" class="h-8 px-2.5 rounded-lg bg-brand-800 text-white transition cursor-pointer">الكل</button>
-            <button onclick="setBalanceFilter('لنا')" id="filter-لنا" class="h-8 px-2.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 transition cursor-pointer">لنا</button>
-            <button onclick="setBalanceFilter('علينا')" id="filter-علينا" class="h-8 px-2.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 transition cursor-pointer">علينا</button>
-          </div>
-        </div>
-      </section>
-
-      <!-- 3. DEBTORS SECTION (قسم المديونين - لنا عليهم) -->
+      <!-- 4. DEBTORS SECTION (قسم المديونين - لنا عليهم) -->
       <section id="deptors-section" class="space-y-2.5">
         <div class="flex items-center justify-between">
           <div class="flex items-center gap-2">
@@ -324,7 +335,7 @@
         <div id="debtors-list" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
       </section>
 
-      <!-- 4. CREDITORS SECTION (قسم الدائنين - علينا لهم) -->
+      <!-- 5. CREDITORS SECTION (قسم الدائنين - علينا لهم) -->
       <section id="creditors-section" class="space-y-2.5 pt-2">
         <div class="flex items-center justify-between">
           <div class="flex items-center gap-2">
