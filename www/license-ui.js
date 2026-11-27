@@ -209,15 +209,20 @@
     /* ---------- شارة الحالة (الرئيسية والرأس) ---------- */
     const isEn = () => document.documentElement.dir === 'ltr';
     function plural(n, f) { /* f: [مفرد, مثنى, 3-10, 11+] */ return n === 1 ? f[0] : n === 2 ? f[1] : (n >= 3 && n <= 10) ? f[2] : f[3]; }
-    function chipModel() {
+    function chipModel(id) {
         const e = GATE.ev, en = isEn();
         if (!GATE.ready) return null;
         if (e.status === 'trial') {
             const d = e.daysLeft, n = e.docsLeft;
             const lvl = (d <= 3 || n <= 5) ? 'bad' : (d <= 7 || n <= 15) ? 'warn' : 'ok';
-            const txt = en
-                ? `Trial: ${d} day${d === 1 ? '' : 's'} & ${n} entr${n === 1 ? 'y' : 'ies'} left`
-                : `تجريبي: متبقي ${d} ${plural(d, ['يوم', 'يومان', 'أيام', 'يوماً'])} و ${n} ${plural(n, ['تدوينة', 'تدوينتان', 'تدوينات', 'تدوينة'])}`;
+            let txt = '';
+            if (id === 'pa-lic-slot-hdr') {
+                txt = en ? `${d}d / ${n}tx` : `تجريبي: ${d}ي و ${n}ت`;
+            } else {
+                txt = en
+                    ? `Trial: ${d} day${d === 1 ? '' : 's'} & ${n} entr${n === 1 ? 'y' : 'ies'} left`
+                    : `تجريبي: متبقي ${d} ${plural(d, ['يوم', 'يومان', 'أيام', 'يوماً'])} و ${n} ${plural(n, ['تدوينة', 'تدوينتان', 'تدوينات', 'تدوينة'])}`;
+            }
             return { lvl, ico: '🕒', txt, tip: en ? 'Click to activate' : 'اضغط لإدخال كود التفعيل' };
         }
         if (e.status === 'expired') return { lvl: 'bad', ico: '🔒', txt: en ? 'Trial ended — Activate' : 'انتهت التجربة — فعّل الآن', tip: en ? 'Click to activate' : 'اضغط لإدخال كود التفعيل' };
@@ -225,12 +230,24 @@
         return null; /* نسخة Google Play: لا شارة */
     }
     function renderChips() {
-        const m = chipModel();
+        const isDismissed = ls.get('dm_dismiss_home_trial') === '1';
         for (const id of ['pa-lic-slot-hdr', 'pa-lic-slot-home']) {
             const host = document.getElementById(id); if (!host) continue;
-            if (!m || (m.small && id === 'pa-lic-slot-home')) { host.innerHTML = ''; continue; }
-            host.innerHTML = `<button type="button" class="pa-lic-chip lvl-${m.lvl}" title="${esc(m.tip)}"><span aria-hidden="true">${m.ico}</span><span>${esc(m.txt)}</span></button>`;
-            host.querySelector('button').onclick = openActivation;
+            const m = chipModel(id);
+            if (!m || (m.small && id === 'pa-lic-slot-home') || (id === 'pa-lic-slot-home' && isDismissed)) { host.innerHTML = ''; continue; }
+            if (id === 'pa-lic-slot-home') {
+                host.innerHTML = `<div class="pa-lic-chip-wrap flex items-center justify-between gap-2 w-full p-2.5 px-4 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200 text-xs font-bold transition">
+                    <button type="button" class="flex items-center gap-2 flex-1 text-right font-extrabold hover:opacity-80 transition cursor-pointer" onclick="window.paOpenLicense && window.paOpenLicense()">
+                        <span class="text-sm">${m.ico}</span>
+                        <span>${esc(m.txt)}</span>
+                        <span class="text-[11px] underline text-amber-700 dark:text-amber-300 font-bold mr-auto">تفعيل الآن</span>
+                    </button>
+                    <button type="button" title="إخفاء من الواجهة الرئيسية" onclick="localStorage.setItem('dm_dismiss_home_trial','1'); if(window.PA_LIC_GATE) window.PA_LIC_GATE.touch();" class="w-6 h-6 rounded-full hover:bg-amber-200/60 dark:hover:bg-amber-900/60 flex items-center justify-center text-amber-700 dark:text-amber-300 font-black shrink-0 cursor-pointer">✕</button>
+                </div>`;
+            } else {
+                host.innerHTML = `<button type="button" class="pa-lic-chip lvl-${m.lvl}" title="${esc(m.tip)}"><span aria-hidden="true">${m.ico}</span><span>${esc(m.txt)}</span></button>`;
+                host.querySelector('button').onclick = openActivation;
+            }
         }
     }
     function renderBanner() {
