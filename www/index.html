@@ -932,6 +932,21 @@
           </div>
         </div>
 
+        <!-- SECTION (order per Task 8): LICENSE & ACTIVATION — populated by license-ui.js (view-settings anchor) -->
+        <div id="view-settings" class="pt-3 border-t border-slate-200 dark:border-slate-800"></div>
+
+        <!-- SECTION: APP LOCK (PIN + BIOMETRIC) — populated by pin-lock.js / biometric.js -->
+        <div class="space-y-2.5 pt-3 border-t border-slate-200 dark:border-slate-800" id="pa-pin-section">
+          <h4 class="font-black text-slate-900 dark:text-white flex items-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+            <span>قفل التطبيق</span>
+          </h4>
+          <div id="pa-pin-card" class="rounded-2xl border border-slate-200 dark:border-slate-800 p-4">
+            <!-- Populated dynamically by pin-lock.js (includes #disable-pin-btn when a PIN is set) -->
+          </div>
+          <!-- bio-settings-card inserted after #pa-pin-card by biometric.js -->
+        </div>
+
         <!-- SECTION B: ENCRYPTED BACKUP (local file + Google Drive via the native bridge) -->
         <div class="space-y-3 pt-3 border-t border-slate-200 dark:border-slate-800">
           <h4 class="font-black text-slate-900 dark:text-white flex items-center gap-2">
@@ -1010,21 +1025,6 @@
             </label>
           </div>
         </div>
-
-        <!-- SECTION D: APP LOCK (PIN + BIOMETRIC) — populated by pin-lock.js / biometric.js -->
-        <div class="space-y-2.5 pt-3 border-t border-slate-200 dark:border-slate-800" id="pa-pin-section">
-          <h4 class="font-black text-slate-900 dark:text-white flex items-center gap-2">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
-            <span>قفل التطبيق</span>
-          </h4>
-          <div id="pa-pin-card" class="rounded-2xl border border-slate-200 dark:border-slate-800 p-4">
-            <!-- Populated dynamically by pin-lock.js (includes #disable-pin-btn when a PIN is set) -->
-          </div>
-          <!-- bio-settings-card inserted after #pa-pin-card by biometric.js -->
-        </div>
-
-        <!-- SECTION E: LICENSE & ACTIVATION — populated by license-ui.js (view-settings anchor) -->
-        <div id="view-settings" class="pt-3 border-t border-slate-200 dark:border-slate-800"></div>
 
       </div>
     </div>
