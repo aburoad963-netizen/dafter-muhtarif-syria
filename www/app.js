@@ -8,11 +8,19 @@ const GDRIVE_CLOUD_STORAGE_KEY = 'daftar_muhtarif_syria_gdrive_mirror_v4';
 const DEFAULT_STATE = {
   settings: {
     companyName: 'شركة محترف سوريا للتجارة',
+    companyAddress: 'دمشق - سوريا',
     companyPhone: '+963 944 000 000',
     companyFooter: 'دمشق - سوريا | نتشرف بخدمتكم دائماً',
     companyLogo: '',
     logoSize: 'md',
     logoPosition: 'side',
+    enableStamp: true,
+    debitTerm: 'لنا',
+    creditTerm: 'علينا',
+    enableTafqeet: true,
+    enableCreditLimit: true,
+    showTimeInDate: false,
+    defaultDirection: 'لنا',
     localCurrencySymbol: 'ل.س',
     gdriveEmail: '',
     gdriveClientId: '',
@@ -23,14 +31,14 @@ const DEFAULT_STATE = {
     backupEncrypt: false
   },
   categories: [
-    { id: 'cat-jasim', name: 'مدينة جاسم' },
-    { id: 'cat-inkhil', name: 'مدينة إنخل' }
+    { id: 'cat-jasim', name: 'حسابات جاسم' },
+    { id: 'cat-inkhil', name: 'حسابات إنخل' }
   ],
   persons: [
-    { id: 'p-1', name: 'مؤسسة الشام للطاقة', categoryId: 'cat-jasim' },
-    { id: 'p-2', name: 'أبو عمر للكهربائيات', categoryId: 'cat-jasim' },
-    { id: 'p-3', name: 'مطبعة الإتقان الحديثة', categoryId: 'cat-inkhil' },
-    { id: 'p-4', name: 'مستودعات البراق', categoryId: '' }
+    { id: 'p-1', name: 'مؤسسة الشام للطاقة', categoryId: 'cat-jasim', phone: '+963 944 111 222', creditLimit: 2000 },
+    { id: 'p-2', name: 'أبو عمر للكهربائيات', categoryId: 'cat-jasim', phone: '+963 933 222 333', creditLimit: 1000 },
+    { id: 'p-3', name: 'مطبعة الإتقان الحديثة', categoryId: 'cat-inkhil', phone: '+963 955 444 555', creditLimit: 5000000 },
+    { id: 'p-4', name: 'مستودعات البراق', categoryId: '', phone: '+963 911 000 999', creditLimit: 500 }
   ],
   transactions: [
     {
@@ -39,8 +47,9 @@ const DEFAULT_STATE = {
       direction: 'لنا',
       amount: 1450,
       currency: 'USD',
-      details: 'بطاريات ليثيوم + إنفرتر 5KW (تم تثبيت السعر بالدولار لتجنب فرق الصرف)',
-      date: '2026-11-26'
+      details: 'بطاريات ليثيوم + إنفرتر 5KW',
+      date: '2026-11-26',
+      time: '10:30'
     },
     {
       id: 'tx-102',
@@ -49,7 +58,8 @@ const DEFAULT_STATE = {
       amount: 450,
       currency: 'USD',
       details: 'دفعة نقدية أولى من الحساب',
-      date: '2026-11-27'
+      date: '2026-11-27',
+      time: '14:15'
     },
     {
       id: 'tx-103',
@@ -58,7 +68,8 @@ const DEFAULT_STATE = {
       amount: 620,
       currency: 'USD',
       details: 'كابلات نحاس وقواطع رئيسية',
-      date: '2026-11-24'
+      date: '2026-11-24',
+      time: '09:00'
     },
     {
       id: 'tx-104',
@@ -66,8 +77,9 @@ const DEFAULT_STATE = {
       direction: 'علينا',
       amount: 3250000,
       currency: 'SYP',
-      details: 'طباعة فواتير وسجلات وكرتون تغليف بالليرة السورية',
-      date: '2026-11-25'
+      details: 'طباعة فواتير وسجلات بالليرة السورية',
+      date: '2026-11-25',
+      time: '11:45'
     },
     {
       id: 'tx-105',
@@ -76,7 +88,8 @@ const DEFAULT_STATE = {
       amount: 850,
       currency: 'USD',
       details: 'بضاعة أمانة برسم التصريف',
-      date: '2026-11-22'
+      date: '2026-11-22',
+      time: '16:20'
     }
   ]
 };
@@ -84,6 +97,8 @@ const DEFAULT_STATE = {
 let appState = JSON.parse(localStorage.getItem(STORAGE_KEY)) || DEFAULT_STATE;
 if (!appState.settings) appState.settings = { ...DEFAULT_STATE.settings };
 if (!appState.settings.companyLogo) appState.settings.companyLogo = '';
+if (!appState.settings.debitTerm) appState.settings.debitTerm = 'لنا';
+if (!appState.settings.creditTerm) appState.settings.creditTerm = 'علينا';
 
 let selectedCategoryId = 'ALL';  // ALL | NONE | cat-xxx
 let balanceFilter = 'ALL';       // ALL | لنا | علينا
@@ -93,6 +108,86 @@ let sortModeIndex = 0;           // 0: default, 1: highest balance, 2: alphabeti
 // Calculator State
 let calcTargetInputId = null;
 let calcCurrentExpr = '';
+
+// Helper Terms
+function getDebitTerm() {
+  return appState.settings && appState.settings.debitTerm ? appState.settings.debitTerm.trim() : 'لنا';
+}
+
+function getCreditTerm() {
+  return appState.settings && appState.settings.creditTerm ? appState.settings.creditTerm.trim() : 'علينا';
+}
+
+function updateTermBadges() {
+  const lanaBadge = document.getElementById('lana-term-badge');
+  const alaynaBadge = document.getElementById('alayna-term-badge');
+  if (lanaBadge) lanaBadge.textContent = `${getDebitTerm()} (مدين)`;
+  if (alaynaBadge) alaynaBadge.textContent = `${getCreditTerm()} (دائن)`;
+}
+
+// Tafqeet Helper
+function tafqeetArabic(number, currency = 'SYP') {
+  if (isNaN(number) || number <= 0) return '';
+  const currName = currency === 'USD' ? 'دولار أمريكي' : getLocalCurrencySymbol();
+
+  const ones = ['', 'واحد', 'اثنان', 'ثلاثة', 'أربعة', 'خمسة', 'ستة', 'سبعة', 'ثمانية', 'تسعة'];
+  const tens = ['', 'عشرة', 'عشرون', 'ثلاثون', 'أربعون', 'خمسون', 'ستون', 'سبعون', 'ثمانون', 'تسعون'];
+  const teens = ['عشرة', 'أحد عشر', 'اثنا عشر', 'ثلاثة عشر', 'أربعة عشر', 'خمسة عشر', 'ستة عشر', 'سبعة عشر', 'ثمانية عشر', 'تسعة عشر'];
+  const hundreds = ['', 'مائة', 'مائتان', 'ثلاثمائة', 'أربعمائة', 'خمسمائة', 'ستمائة', 'سبعمائة', 'ثمانمائة', 'تسعمائة'];
+
+  function convertGroup(n) {
+    let str = '';
+    const h = Math.floor(n / 100);
+    const t = Math.floor((n % 100) / 10);
+    const o = n % 10;
+
+    if (h > 0) str += hundreds[h];
+    if (t === 1) {
+      if (str) str += ' و';
+      str += teens[o];
+    } else {
+      if (o > 0) {
+        if (str) str += ' و';
+        str += ones[o];
+      }
+      if (t > 1) {
+        if (str) str += ' و';
+        str += tens[t];
+      }
+    }
+    return str;
+  }
+
+  const n = Math.floor(number);
+  if (n === 0) return `صفر ${currName} فقط لا غير`;
+
+  const millions = Math.floor(n / 1000000);
+  const thousands = Math.floor((n % 1000000) / 1000);
+  const remainder = n % 1000;
+
+  let result = '';
+  if (millions > 0) {
+    if (millions === 1) result += 'مليون';
+    else if (millions === 2) result += 'مليونان';
+    else if (millions >= 3 && millions <= 10) result += convertGroup(millions) + ' ملايين';
+    else result += convertGroup(millions) + ' مليون';
+  }
+
+  if (thousands > 0) {
+    if (result) result += ' و';
+    if (thousands === 1) result += 'ألف';
+    else if (thousands === 2) result += 'ألفان';
+    else if (thousands >= 3 && thousands <= 10) result += convertGroup(thousands) + ' آلاف';
+    else result += convertGroup(thousands) + ' ألف';
+  }
+
+  if (remainder > 0) {
+    if (result) result += ' و';
+    result += convertGroup(remainder);
+  }
+
+  return `فقط ${result} ${currName} لا غير`;
+}
 
 // Theme Initialization
 function initTheme() {
@@ -228,6 +323,8 @@ function updateGrandTotals() {
   if (lanaSypEl) lanaSypEl.textContent = formatCurrency(totalLanaSYP, 'SYP');
   if (alaynaUsdEl) alaynaUsdEl.textContent = formatCurrency(totalAlaynaUSD, 'USD');
   if (alaynaSypEl) alaynaSypEl.textContent = formatCurrency(totalAlaynaSYP, 'SYP');
+
+  updateTermBadges();
 }
 
 // ==========================================
@@ -324,12 +421,26 @@ function closeReportsModal() {
 }
 
 function openExitBackupModal() {
-  if (confirm('هل تريد الخروج من التطبيق؟')) {
-    if (window.AndroidNative && typeof AndroidNative.exitApp === 'function') {
-      AndroidNative.exitApp();
-    } else {
-      showToast('تم إغلاق التطبيق');
-    }
+  const modal = document.getElementById('exitModal');
+  if (modal) {
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+  }
+}
+
+function closeExitBackupModal() {
+  const modal = document.getElementById('exitModal');
+  if (modal) {
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+  }
+}
+
+function forceExitApp() {
+  if (window.AndroidNative && typeof AndroidNative.exitApp === 'function') {
+    AndroidNative.exitApp();
+  } else {
+    showToast('تم إغلاق التطبيق');
   }
 }
 
@@ -379,6 +490,18 @@ function openSettingsScreen() {
   const footerEl = document.getElementById('set-companyFooter');
   if (footerEl) footerEl.value = appState.settings.companyFooter || '';
 
+  const debitEl = document.getElementById('set-debitTerm');
+  if (debitEl) debitEl.value = appState.settings.debitTerm || 'لنا';
+
+  const creditEl = document.getElementById('set-creditTerm');
+  if (creditEl) creditEl.value = appState.settings.creditTerm || 'علينا';
+
+  const tafqeetEl = document.getElementById('set-enableTafqeet');
+  if (tafqeetEl) tafqeetEl.checked = appState.settings.enableTafqeet !== false;
+
+  const limitEl = document.getElementById('set-enableCreditLimit');
+  if (limitEl) limitEl.checked = appState.settings.enableCreditLimit !== false;
+
   updateLiveInvoicePreview();
   renderCategoryManagementUI();
 
@@ -389,33 +512,37 @@ function closeSettingsScreen() {
   showMainScreen();
 }
 
-function scrollToQuickAdd() {
-  showMainScreen();
-  const form = document.getElementById('quickAddForm');
-  if (form) form.scrollIntoView({ behavior: 'smooth' });
-  const input = document.getElementById('tx-person');
-  if (input) setTimeout(() => input.focus(), 300);
-}
+// Hardware Back Button Integration
+window.handleAndroidBack = function() {
+  const exitModal = document.getElementById('exitModal');
+  if (exitModal && !exitModal.classList.contains('hidden')) {
+    closeExitBackupModal(); return true;
+  }
+  const addModal = document.getElementById('addEntryModal');
+  if (addModal && !addModal.classList.contains('hidden')) {
+    closeAddEntryModal(); return true;
+  }
+  const editModal = document.getElementById('editTxModal');
+  if (editModal && !editModal.classList.contains('hidden')) {
+    closeEditTxModal(); return true;
+  }
+  const calcModal = document.getElementById('calculatorModal');
+  if (calcModal && !calcModal.classList.contains('hidden')) {
+    closeCalculator(); return true;
+  }
+  const personScreen = document.getElementById('person-box-screen');
+  if (personScreen && !personScreen.classList.contains('hidden')) {
+    closePersonBoxScreen(); return true;
+  }
+  const settingsScreen = document.getElementById('settings-screen');
+  if (settingsScreen && !settingsScreen.classList.contains('hidden')) {
+    closeSettingsScreen(); return true;
+  }
 
-function scrollToDebtors() {
-  showMainScreen();
-  setBalanceFilter('لنا');
-  const section = document.getElementById('deptors-section');
-  if (section) section.scrollIntoView({ behavior: 'smooth' });
-}
-
-function scrollToCreditors() {
-  showMainScreen();
-  setBalanceFilter('علينا');
-  const section = document.getElementById('creditors-section');
-  if (section) section.scrollIntoView({ behavior: 'smooth' });
-}
-
-function showAllSections() {
-  showMainScreen();
-  setBalanceFilter('ALL');
-  setCategoryFilter('ALL');
-}
+  // Open Exit Protection Modal if on Main Screen
+  openExitBackupModal();
+  return true;
+};
 
 // ==========================================
 // 5. RENDERING CATEGORY PILLS & ACCOUNTS LIST
@@ -436,16 +563,6 @@ function setBalanceFilter(filter) {
   balanceFilter = filter;
   const mainFilterEl = document.getElementById('main-balance-filter');
   if (mainFilterEl) mainFilterEl.value = filter;
-
-  ['ALL', 'لنا', 'علينا'].forEach(f => {
-    const btn = document.getElementById(`filter-${f}`);
-    if (btn) {
-      btn.className = f === filter
-        ? 'h-8 px-2.5 rounded-lg bg-brand-800 text-white transition cursor-pointer'
-        : 'h-8 px-2.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 transition cursor-pointer';
-    }
-  });
-
   renderAccountsList();
 }
 
@@ -486,8 +603,9 @@ function renderAccountsList() {
 
     if (query) {
       const nameMatch = person.name.toLowerCase().includes(query);
+      const phoneMatch = (person.phone || '').includes(query);
       const txMatch = appState.transactions.some(t => t.personId === person.id && (t.details || '').toLowerCase().includes(query));
-      if (!nameMatch && !txMatch) return false;
+      if (!nameMatch && !phoneMatch && !txMatch) return false;
     }
 
     return true;
@@ -495,88 +613,79 @@ function renderAccountsList() {
 
   if (sortModeIndex === 1) {
     filtered.sort((a, b) => {
-      const bUSD = Math.abs(getPersonNetBalances(b.id).netUSD);
-      const aUSD = Math.abs(getPersonNetBalances(a.id).netUSD);
-      return bUSD - aUSD;
+      const bVal = Math.abs(getPersonNetBalances(b.id).netUSD);
+      const aVal = Math.abs(getPersonNetBalances(a.id).netUSD);
+      return bVal - aVal;
     });
   } else if (sortModeIndex === 2) {
     filtered.sort((a, b) => a.name.localeCompare(b.name));
   }
 
-  const debtors = [];
-  const creditors = [];
-  const others = [];
-
-  filtered.forEach(person => {
-    const { netUSD, netSYP } = getPersonNetBalances(person.id);
-    const isDebtor = netUSD > 0 || netSYP > 0;
-    const isCreditor = netUSD < 0 || netSYP < 0;
-
-    if (balanceFilter === 'لنا' && !isDebtor) return;
-    if (balanceFilter === 'علينا' && !isCreditor) return;
-
-    if (isDebtor) debtors.push(person);
-    else if (isCreditor) creditors.push(person);
-    else others.push(person);
-  });
-
   const countEl = document.getElementById('accounts-count-num');
   if (countEl) countEl.textContent = `(${filtered.length})`;
 
-  renderPersonsListIntoContainer('debtors-list', debtors, selectedCurr);
-  renderPersonsListIntoContainer('creditors-list', creditors, selectedCurr);
-  renderPersonsListIntoContainer('accounts-list', filtered, selectedCurr);
-
-  updateBottomSummaryBar(selectedCurr);
-}
-
-function renderPersonsListIntoContainer(containerId, personsList, curr) {
-  const container = document.getElementById(containerId);
+  const container = document.getElementById('accounts-list');
   if (!container) return;
 
-  if (personsList.length === 0) {
-    container.innerHTML = `<div class="p-3.5 rounded-xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 text-center text-xs font-bold text-slate-400">لا توجد حسابات مسجلة في هذا القسم</div>`;
+  if (filtered.length === 0) {
+    container.innerHTML = `<div class="p-4 rounded-xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 text-center text-xs font-bold text-slate-400">لا توجد حسابات مسجلة في هذا القسـم</div>`;
+    updateBottomSummaryBar(selectedCurr);
     return;
   }
 
-  container.innerHTML = personsList.map(person => {
+  container.innerHTML = filtered.map(person => {
     const { netUSD, netSYP, count } = getPersonNetBalances(person.id);
     const category = appState.categories.find(c => c.id === person.categoryId);
-    const catName = category ? category.name : 'بدون تصنيف';
+    const catName = category ? category.name : 'عام';
 
-    const showNet = curr === 'USD' ? netUSD : netSYP;
+    const showNet = selectedCurr === 'USD' ? netUSD : netSYP;
     const isLana = showNet > 0;
     const isAlayna = showNet < 0;
 
+    // Credit Limit Warning Check
+    let warningBadge = '';
+    if (appState.settings.enableCreditLimit && person.creditLimit && Math.abs(showNet) > person.creditLimit) {
+      warningBadge = `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[9px] font-black border border-amber-300">⚠️ تجاوز السقف (${person.creditLimit})</span>`;
+    }
+
+    const badgeIcon = isLana ? '⌃' : isAlayna ? '⌄' : '•';
+    const badgeBg = isLana ? 'bg-[#15803D] text-white' : isAlayna ? 'bg-[#B91C1C] text-white' : 'bg-slate-400 text-white';
+
     return `
-      <div class="bg-white dark:bg-[#111827] rounded-xl p-3 border border-slate-200 dark:border-slate-800 shadow-xs hover:border-[#0EA5E9] transition flex flex-col gap-2">
-        <div class="flex items-center justify-between gap-2">
-          <div onclick="openPersonBoxScreen('${person.id}')" class="flex items-center gap-2.5 min-w-0 cursor-pointer flex-1">
-            <div class="w-9 h-9 rounded-lg bg-sky-50 dark:bg-sky-950 text-[#0284C7] dark:text-sky-300 font-black text-xs flex items-center justify-center shrink-0">
-              ${escapeHTML(person.name.charAt(0))}
-            </div>
-            <div class="min-w-0">
-              <h4 class="text-xs sm:text-sm font-black text-slate-900 dark:text-white truncate">${escapeHTML(person.name)}</h4>
-              <span class="text-[10px] font-extrabold text-slate-400 block">${escapeHTML(catName)} • (${count} حركات)</span>
-            </div>
-          </div>
+      <div class="bg-white dark:bg-[#111827] rounded-xl p-3 border border-slate-200 dark:border-slate-800 shadow-xs hover:border-[#0EA5E9] transition flex items-center justify-between gap-2.5">
 
-          <div onclick="openPersonBoxScreen('${person.id}')" class="cursor-pointer text-left shrink-0">
-            <span class="text-[10px] font-extrabold block text-slate-400">${curr === 'USD' ? 'دولار ($)' : 'محلي'}</span>
-            <span class="text-xs sm:text-sm font-black tabular-nums ${isLana ? 'text-[#15803d] dark:text-emerald-400' : isAlayna ? 'text-[#b91c1c] dark:text-rose-400' : 'text-slate-900 dark:text-white'}">
-              ${formatCurrency(showNet, curr)} (${isLana ? 'له' : isAlayna ? 'عليه' : 'متعادل'})
-            </span>
+        <!-- Left Colored Indicator Box -->
+        <div onclick="openPersonBoxScreen('${person.id}')" class="w-8 h-8 rounded-lg ${badgeBg} font-black text-sm flex items-center justify-center shrink-0 cursor-pointer shadow-xs">
+          ${badgeIcon}
+        </div>
+
+        <!-- Person Info -->
+        <div onclick="openPersonBoxScreen('${person.id}')" class="min-w-0 flex-1 cursor-pointer">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <h4 class="text-xs sm:text-sm font-black text-slate-900 dark:text-white truncate">${escapeHTML(person.name)}</h4>
+            ${warningBadge}
+          </div>
+          <div class="flex items-center gap-2 mt-0.5 text-[10px] font-extrabold text-slate-500">
+            <span>الرصيد: <b class="${isLana ? 'text-[#15803D] dark:text-emerald-400' : isAlayna ? 'text-[#B91C1C] dark:text-rose-400' : ''}">${formatCurrency(showNet, selectedCurr)} (${isLana ? getDebitTerm() : isAlayna ? getCreditTerm() : 'متعادل'})</b></span>
+            <span>• ${escapeHTML(catName)}</span>
           </div>
         </div>
 
-        <div class="grid grid-cols-3 gap-1 pt-1.5 border-t border-slate-100 dark:border-slate-800 text-[10px] font-bold">
-          <button type="button" onclick="openPersonBoxScreen('${person.id}')" class="h-8 rounded-lg bg-[#0EA5E9] text-white font-black">فتح الصندوق</button>
-          <button type="button" onclick="openPrintPersonStatement('${person.id}')" class="h-8 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">طباعة</button>
-          <button type="button" onclick="sharePersonStatement('${person.id}')" class="h-8 rounded-lg bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-400">مشاركة</button>
+        <!-- Right Badge & Action -->
+        <div class="flex items-center gap-1.5 shrink-0">
+          <span class="px-2 py-1 rounded-lg bg-sky-50 dark:bg-sky-950 text-[#0284C7] text-[10px] font-black tabular-nums">
+            ${count} حركة
+          </span>
+          <button type="button" onclick="openAddEntryModal('${person.id}')" title="إضافة حركة سريعة" class="w-8 h-8 rounded-lg bg-[#0EA5E9] text-white flex items-center justify-center font-black text-xs cursor-pointer shadow-xs">
+            📄+
+          </button>
         </div>
+
       </div>
     `;
   }).join('');
+
+  updateBottomSummaryBar(selectedCurr);
 }
 
 function updateBottomSummaryBar(curr) {
@@ -593,210 +702,150 @@ function updateBottomSummaryBar(curr) {
   const lanaEl = document.getElementById('bottom-lana-text');
   const alaynaEl = document.getElementById('bottom-alayna-text');
 
-  if (lanaEl) lanaEl.textContent = `له: ${formatCurrency(totalLana, curr)}`;
-  if (alaynaEl) alaynaEl.textContent = `عليه: ${formatCurrency(totalAlayna, curr)}`;
+  if (lanaEl) lanaEl.textContent = `${getDebitTerm()} (له): ${formatCurrency(totalLana, curr)}`;
+  if (alaynaEl) alaynaEl.textContent = `${getCreditTerm()} (عليه): ${formatCurrency(totalAlayna, curr)}`;
 }
 
-function openAddNewPersonPrompt() {
-  const name = prompt('أدخل اسم الحساب الجديد:');
-  if (!name || !name.trim()) return;
+// ==========================================
+// 6. ADD ACCOUNT / ENTRY MODAL WITH TAFQEET
+// ==========================================
+function openAddEntryModal(personId = null) {
+  const modal = document.getElementById('addEntryModal');
+  const personInput = document.getElementById('modal-add-person');
+  const amountInput = document.getElementById('modal-add-amount');
+  const dateInput = document.getElementById('modal-add-date');
 
-  const trimmed = name.trim();
-  let person = appState.persons.find(p => p.name.trim() === trimmed);
-  if (!person) {
-    person = { id: 'p-' + Date.now(), name: trimmed, categoryId: '' };
-    appState.persons.push(person);
-    saveState();
-    populateCategoryDropdowns();
-    renderAccountsList();
-    showToast(`تم إنشاء حساب جديد باسم "${trimmed}"`);
+  if (dateInput) dateInput.value = todayISO();
+  if (amountInput) amountInput.value = '';
+
+  if (personId) {
+    const person = appState.persons.find(p => p.id === personId);
+    if (person && personInput) personInput.value = person.name;
+  } else if (personInput) {
+    personInput.value = '';
   }
-  openPersonBoxScreen(person.id);
+
+  updateModalTafqeetPreview('');
+  if (modal) {
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+    setTimeout(() => { if (personInput) personInput.focus(); }, 150);
+  }
 }
 
-// ==========================================
-// 6. TRANSACTIONS & FULL SCREEN PERSON BOX
-// ==========================================
-function handleAddTransaction(e) {
+function closeAddEntryModal() {
+  document.getElementById('addEntryModal')?.classList.add('hidden');
+}
+
+function setModalAddDirection(dir) {
+  const hiddenInput = document.getElementById('modal-add-direction');
+  if (hiddenInput) hiddenInput.value = dir;
+
+  const btnLana = document.getElementById('btn-dir-lana');
+  const btnAlayna = document.getElementById('btn-dir-alayna');
+
+  if (dir === 'لنا') {
+    if (btnLana) btnLana.className = 'h-10 rounded-xl font-black text-xs border bg-emerald-600 text-white cursor-pointer';
+    if (btnAlayna) btnAlayna.className = 'h-10 rounded-xl font-black text-xs border bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 cursor-pointer';
+  } else {
+    if (btnLana) btnLana.className = 'h-10 rounded-xl font-black text-xs border bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 cursor-pointer';
+    if (btnAlayna) btnAlayna.className = 'h-10 rounded-xl font-black text-xs border bg-rose-600 text-white cursor-pointer';
+  }
+}
+
+function updateModalTafqeetPreview(val) {
+  const preview = document.getElementById('modal-tafqeet-preview');
+  if (!preview) return;
+
+  const amount = parseFloat(val);
+  const curr = document.getElementById('modal-add-currency')?.value || 'SYP';
+
+  if (!isNaN(amount) && amount > 0) {
+    preview.textContent = tafqeetArabic(amount, curr);
+  } else {
+    preview.textContent = 'أدخل المبلغ لمعاينة التفقيط كتابةً...';
+  }
+}
+
+function handleSaveAddEntryModal(e) {
   e.preventDefault();
   if (window.PA_LIC_GATE && !window.PA_LIC_GATE.canMutate()) { window.PA_LIC_GATE.onBlocked(); return; }
 
-  const personName = document.getElementById('tx-person').value.trim();
-  const direction = document.getElementById('tx-direction').value;
-  const categoryId = document.getElementById('tx-category').value;
-  const amount = parseFloat(document.getElementById('tx-amount').value);
-  const currency = document.getElementById('tx-currency').value;
-  const details = document.getElementById('tx-details').value.trim();
-  const date = document.getElementById('tx-date').value || todayISO();
+  const personName = document.getElementById('modal-add-person').value.trim();
+  const direction = document.getElementById('modal-add-direction').value || 'لنا';
+  const categoryId = document.getElementById('modal-add-category').value;
+  const amount = parseFloat(document.getElementById('modal-add-amount').value);
+  const currency = document.getElementById('modal-add-currency').value;
+  const phone = document.getElementById('modal-add-phone').value.trim();
+  const creditLimit = parseFloat(document.getElementById('modal-add-creditlimit').value) || 0;
+  const details = document.getElementById('modal-add-details').value.trim();
+  const date = document.getElementById('modal-add-date').value || todayISO();
 
-  if (!personName) { showToast('أدخل اسم الشخص', true); return; }
-  if (isNaN(amount) || amount <= 0) { showToast('أدخل مبلغ صحيحة', true); return; }
+  if (!personName) { showToast('أدخل اسم الحساب', true); return; }
+  if (isNaN(amount) || amount <= 0) { showToast('أدخل مبلغ صحيح', true); return; }
 
   let person = appState.persons.find(p => p.name.trim() === personName);
   if (!person) {
-    person = { id: 'p-' + Date.now(), name: personName, categoryId: categoryId || '' };
+    person = {
+      id: 'p-' + Date.now(),
+      name: personName,
+      categoryId: categoryId || '',
+      phone: phone,
+      creditLimit: creditLimit
+    };
     appState.persons.push(person);
-  } else if (categoryId && !person.categoryId) {
-    person.categoryId = categoryId;
-  }
-
-  appState.transactions.unshift({
-    id: 'tx-' + Date.now(),
-    personId: person.id,
-    direction,
-    amount,
-    currency,
-    details: details || 'بدون تفاصيل',
-    date
-  });
-
-  saveState();
-  document.getElementById('tx-person').value = '';
-  document.getElementById('tx-amount').value = '';
-  document.getElementById('tx-details').value = '';
-
-  updateGrandTotals();
-  populateCategoryDropdowns();
-  renderAccountsList();
-  showToast(`تم تسجيل الحركة بنجاح`);
-}
-
-function handleAddTransactionInsideBox(e) {
-  e.preventDefault();
-  if (window.PA_LIC_GATE && !window.PA_LIC_GATE.canMutate()) { window.PA_LIC_GATE.onBlocked(); return; }
-  const person = appState.persons.find(p => p.id === activePersonId);
-  if (!person) return;
-
-  const direction = document.getElementById('box-add-direction').value;
-  const currency = document.getElementById('box-add-currency').value;
-  const amount = parseFloat(document.getElementById('box-add-amount').value);
-  const details = document.getElementById('box-add-details').value.trim();
-  const date = document.getElementById('box-add-date').value || todayISO();
-
-  if (isNaN(amount) || amount <= 0) { showToast('أدخل مبلغ صحيح', true); return; }
-
-  appState.transactions.unshift({
-    id: 'tx-' + Date.now(),
-    personId: person.id,
-    direction,
-    amount,
-    currency,
-    details: details || 'بدون تفاصيل',
-    date
-  });
-
-  saveState();
-  document.getElementById('box-add-amount').value = '';
-  document.getElementById('box-add-details').value = '';
-
-  updateGrandTotals();
-  renderAccountsList();
-  renderPersonBoxScreenContent(person.id);
-  showToast('تمت إضافة الحركة للصندوق');
-}
-
-function renderPersonBoxScreenContent(personId) {
-  const person = appState.persons.find(p => p.id === personId);
-  if (!person) return;
-
-  document.getElementById('box-screen-avatar').textContent = person.name.charAt(0);
-  document.getElementById('box-screen-name').textContent = person.name;
-
-  const catSelect = document.getElementById('box-screen-category');
-  if (catSelect) catSelect.value = person.categoryId || '';
-
-  const { netUSD, netSYP } = getPersonNetBalances(personId);
-  const usdAmountEl = document.getElementById('screen-net-usd-amount');
-  const usdStatusEl = document.getElementById('screen-net-usd-status');
-  const sypAmountEl = document.getElementById('screen-net-syp-amount');
-  const sypStatusEl = document.getElementById('screen-net-syp-status');
-
-  if (usdAmountEl) {
-    usdAmountEl.textContent = formatCurrency(netUSD, 'USD');
-    usdAmountEl.className = 'text-lg font-black tabular-nums ' + (netUSD > 0 ? 'text-[#15803d] dark:text-emerald-400' : netUSD < 0 ? 'text-[#b91c1c] dark:text-rose-400' : 'text-slate-900 dark:text-white');
-  }
-  if (usdStatusEl) usdStatusEl.textContent = netUSD === 0 ? 'متعادل' : netUSD > 0 ? 'له (مدين)' : 'عليه (دائن)';
-
-  if (sypAmountEl) {
-    sypAmountEl.textContent = formatCurrency(netSYP, 'SYP');
-    sypAmountEl.className = 'text-lg font-black tabular-nums ' + (netSYP > 0 ? 'text-[#15803d] dark:text-emerald-400' : netSYP < 0 ? 'text-[#b91c1c] dark:text-rose-400' : 'text-slate-900 dark:text-white');
-  }
-  if (sypStatusEl) sypStatusEl.textContent = netSYP === 0 ? 'متعادل' : netSYP > 0 ? 'له (مدين)' : 'عليه (دائن)';
-
-  const txsWithRunning = getPersonTransactionsWithRunningBalance(personId);
-  const searchVal = (document.getElementById('box-tx-search')?.value || '').trim().toLowerCase();
-
-  const filteredTxs = txsWithRunning.filter(tx => {
-    if (!searchVal) return true;
-    return (tx.details || '').toLowerCase().includes(searchVal) || tx.date.includes(searchVal) || String(tx.amount).includes(searchVal);
-  });
-
-  const list = document.getElementById('box-transactions-list');
-  if (!list) return;
-
-  if (filteredTxs.length === 0) {
-    list.innerHTML = `<div class="text-center py-8 text-xs font-bold text-slate-400 bg-white dark:bg-[#111827] rounded-xl border">لا توجد حركات مسجلة بعد</div>`;
   } else {
-    list.innerHTML = filteredTxs.map(tx => {
-      const runningVal = tx.currency === 'USD' ? tx.runningUSD : tx.runningSYP;
-      const runningStatus = runningVal === 0 ? 'متعادل' : runningVal > 0 ? 'له' : 'عليه';
-
-      return `
-        <div class="bg-white dark:bg-[#111827] rounded-xl border border-slate-200 dark:border-slate-800 p-3 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div class="space-y-1 min-w-0">
-            <div class="flex items-center gap-2">
-              <span class="px-2 py-0.5 rounded text-[10px] font-black ${tx.direction === 'لنا' ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-800'}">${tx.direction}</span>
-              <span class="text-xs font-black tabular-nums">${formatCurrency(tx.amount, tx.currency)}</span>
-              <span class="text-[10px] font-bold text-slate-400">(${tx.date})</span>
-            </div>
-            <p class="text-xs font-bold text-slate-600 dark:text-slate-300 truncate">${escapeHTML(tx.details)}</p>
-            <div class="text-[10px] font-extrabold text-slate-500">
-              الرصيد التراكمي: <b class="tabular-nums ${runningVal > 0 ? 'text-emerald-700' : runningVal < 0 ? 'text-rose-700' : ''}">${formatCurrency(runningVal, tx.currency)} (${runningStatus})</b>
-            </div>
-          </div>
-
-          <div class="flex items-center gap-1 shrink-0 self-end sm:self-center text-[10px]">
-            <button type="button" onclick="openEditTxModal('${tx.id}')" class="h-7 px-2 rounded bg-slate-100 dark:bg-slate-800 font-bold">تعديل</button>
-            <button type="button" onclick="confirmDeleteTransaction('${tx.id}')" class="h-7 px-2 rounded bg-rose-50 text-rose-700 font-bold">حذف</button>
-          </div>
-        </div>
-      `;
-    }).join('');
+    if (categoryId) person.categoryId = categoryId;
+    if (phone) person.phone = phone;
+    if (creditLimit) person.creditLimit = creditLimit;
   }
 
-  const countEl = document.getElementById('box-tx-count');
-  if (countEl) countEl.textContent = `(${filteredTxs.length} حركة)`;
-}
+  appState.transactions.unshift({
+    id: 'tx-' + Date.now(),
+    personId: person.id,
+    direction,
+    amount,
+    currency,
+    details: details || 'بدون تفاصيل',
+    date
+  });
 
-function changePersonCategory(catId) {
-  const person = appState.persons.find(p => p.id === activePersonId);
-  if (!person) return;
-  person.categoryId = catId;
   saveState();
+  closeAddEntryModal();
+  updateGrandTotals();
   populateCategoryDropdowns();
   renderAccountsList();
-  showToast('تم تحديث تصنيف الشخص');
-}
-
-function deleteCurrentPersonBox() {
-  if (!activePersonId) return;
-  const person = appState.persons.find(p => p.id === activePersonId);
-  if (!person) return;
-
-  if (confirm(`هل أنت ألكيد من حذف صندوق "${person.name}" وكافة حركاته المسجلة؟`)) {
-    appState.persons = appState.persons.filter(p => p.id !== activePersonId);
-    appState.transactions = appState.transactions.filter(t => t.personId !== activePersonId);
-    saveState();
-    updateGrandTotals();
-    populateCategoryDropdowns();
-    renderAccountsList();
-    closePersonBoxScreen();
-    showToast(`تم حذف الصندوق بالكامل`);
-  }
+  showToast(`تم حفظ الحركة بنجاح`);
 }
 
 // ==========================================
-// 7. LOGO, PREVIEW & SETTINGS
+// 7. PHONE & WHATSAPP INTEGRATION
+// ==========================================
+function callPersonPhone() {
+  if (!activePersonId) return;
+  const person = appState.persons.find(p => p.id === activePersonId);
+  if (!person || !person.phone) {
+    showToast('لا يوجد رقم هاتف مسجل لهذا الشخص', true);
+    return;
+  }
+  window.open(`tel:${person.phone}`, '_system');
+}
+
+function whatsappPersonPhone() {
+  if (!activePersonId) return;
+  const person = appState.persons.find(p => p.id === activePersonId);
+  if (!person || !person.phone) {
+    showToast('لا يوجد رقم هاتف مسجل لهذا الشخص', true);
+    return;
+  }
+  const { netUSD, netSYP } = getPersonNetBalances(person.id);
+  const msg = `مرحباً ${person.name}، كشف حسابك المسجل:\nصافي الرصيد بالدولار: ${formatCurrency(netUSD, 'USD')}\nصافي الرصيد بالليرة السورية: ${formatCurrency(netSYP, 'SYP')}\nشُكراً لتعاملكم معنا.`;
+  const cleanPhone = person.phone.replace(/[^0-9]/g, '');
+  window.open(`https://wa.me/${cleanPhone}?text=${encodeURIComponent(msg)}`, '_system');
+}
+
+// ==========================================
+// 8. LOGO & SETTINGS
 // ==========================================
 function handleLogoUpload(event) {
   const file = event.target.files && event.target.files[0];
@@ -829,7 +878,7 @@ function handleLogoUpload(event) {
       appState.settings.companyLogo = canvas.toDataURL('image/png', 0.85);
       saveState();
       updateLiveInvoicePreview();
-      showToast('تم رفع صورة الشعار بنجاح');
+      showToast('تم رفع شعار الشركة بنجاح');
     };
     img.src = e.target.result;
   };
@@ -860,10 +909,10 @@ function updateLiveInvoicePreview() {
 
   if (logo) {
     previewBox.innerHTML = `
-      <div class="flex items-center justify-between gap-3">
+      <div class="flex items-center justify-between gap-3 text-right">
         <div class="flex items-center gap-2">
           <img src="${logo}" class="h-10 object-contain rounded" />
-          <div class="text-right">
+          <div>
             <div class="font-black text-xs text-slate-900 dark:text-white">${escapeHTML(name)}</div>
             <div class="text-[10px] text-slate-500" dir="ltr">${escapeHTML(phone)}</div>
           </div>
@@ -897,6 +946,18 @@ function saveProgramSettings() {
 
   const footerEl = document.getElementById('set-companyFooter');
   if (footerEl) appState.settings.companyFooter = footerEl.value.trim();
+
+  const debitEl = document.getElementById('set-debitTerm');
+  if (debitEl) appState.settings.debitTerm = debitEl.value.trim() || 'لنا';
+
+  const creditEl = document.getElementById('set-creditTerm');
+  if (creditEl) appState.settings.creditTerm = creditEl.value.trim() || 'علينا';
+
+  const tafqeetEl = document.getElementById('set-enableTafqeet');
+  if (tafqeetEl) appState.settings.enableTafqeet = tafqeetEl.checked;
+
+  const limitEl = document.getElementById('set-enableCreditLimit');
+  if (limitEl) appState.settings.enableCreditLimit = limitEl.checked;
 
   saveState();
   updateGrandTotals();
@@ -984,7 +1045,7 @@ function confirmDeleteCategory(catId) {
 }
 
 // ==========================================
-// 8. PRINT & STATEMENT PDF ENGINE
+// 9. PRINT & REPORTS PDF ENGINE
 // ==========================================
 function buildPersonStatementHTML(personId) {
   const person = appState.persons.find(p => p.id === personId);
@@ -1013,7 +1074,7 @@ function buildPersonStatementHTML(personId) {
 
   const rows = txsWithRunning.map(tx => {
     const runningVal = tx.currency === 'USD' ? tx.runningUSD : tx.runningSYP;
-    const runningStatus = runningVal === 0 ? 'متعادل' : runningVal > 0 ? 'له' : 'عليه';
+    const runningStatus = runningVal === 0 ? 'متعادل' : runningVal > 0 ? getDebitTerm() : getCreditTerm();
 
     return `
       <tr style="border-bottom: 1px solid #e2e8f0; font-size: 11px;">
@@ -1094,6 +1155,14 @@ function exportFullSummaryPDF() {
     openPrintPersonStatement(appState.persons[0]?.id || '');
   }
   closeReportsModal();
+}
+
+function exportDetailedPDF() {
+  exportFullSummaryPDF();
+}
+
+function exportCategoryPDF() {
+  exportFullSummaryPDF();
 }
 
 // EDIT TRANSACTION MODAL
@@ -1206,7 +1275,10 @@ function applyCalculatorResult() {
     const result = Function('"use strict"; return (' + sanitized + ')')();
     if (isFinite(result) && calcTargetInputId) {
       const inputEl = document.getElementById(calcTargetInputId);
-      if (inputEl) inputEl.value = result;
+      if (inputEl) {
+        inputEl.value = result;
+        if (calcTargetInputId === 'modal-add-amount') updateModalTafqeetPreview(result);
+      }
       closeCalculator();
     }
   } catch {}
@@ -1218,13 +1290,13 @@ function populateCategoryDropdowns() {
     datalist.innerHTML = appState.persons.map(p => `<option value="${escapeHTML(p.name)}">`).join('');
   }
 
-  const txCat = document.getElementById('tx-category');
-  if (txCat) {
+  const modalCat = document.getElementById('modal-add-category');
+  if (modalCat) {
     let html = `<option value="">بدون تصنيف</option>`;
     appState.categories.forEach(c => {
       html += `<option value="${c.id}">${escapeHTML(c.name)}</option>`;
     });
-    txCat.innerHTML = html;
+    modalCat.innerHTML = html;
   }
 
   const mainFilter = document.getElementById('main-cat-filter');
@@ -1247,15 +1319,6 @@ function populateCategoryDropdowns() {
   }
 }
 
-function syncCategoryForExistingPerson(name) {
-  const trimmed = name.trim();
-  const existing = appState.persons.find(p => p.name.trim() === trimmed);
-  const catSelect = document.getElementById('tx-category');
-  if (existing && catSelect) {
-    catSelect.value = existing.categoryId || '';
-  }
-}
-
 function refreshEntireUI() {
   initTheme();
   updateGrandTotals();
@@ -1265,7 +1328,5 @@ function refreshEntireUI() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-  const txDate = document.getElementById('tx-date');
-  if (txDate) txDate.value = todayISO();
   refreshEntireUI();
 });

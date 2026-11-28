@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>دفتر محترف سوريا</title>
+  <title>دفتر محترف سوريا | نظام إدارة الديون وصناديق الحسابات</title>
 
   <!-- Local Tailwind Engine & Local Cairo Fonts (100% Offline) -->
   <script src="tailwind.js"></script>
@@ -97,23 +97,20 @@
   </div>
 
   <!-- ========================================================= -->
-  <!-- 1. MAIN SKY-BLUE ANDROID APPLICATION SHELL                -->
+  <!-- SCREEN 1: MAIN APPLICATION SCREEN                         -->
   <!-- ========================================================= -->
   <div id="main-view" class="app-root bg-[#EFEFEF] dark:bg-[#0B1120] min-h-screen flex flex-col no-print">
 
-    <!-- Top App Bar (Sky Blue Theme) -->
+    <!-- Top App Bar (Sky Blue #0EA5E9) -->
     <header class="bg-[#0EA5E9] dark:bg-[#0369A1] text-white z-30 shadow-md sticky top-0">
       <div class="px-3 py-2 flex items-center justify-between gap-2">
 
-        <!-- Drawer Toggle + Clickable Category Title -->
+        <!-- Drawer Toggle + Category Selector -->
         <div class="flex items-center gap-2 min-w-0 flex-1">
           <button type="button" onclick="openNavDrawer()" aria-label="القائمة الجانبية" class="w-9 h-9 rounded-lg hover:bg-white/15 flex items-center justify-center cursor-pointer shrink-0">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
-            </svg>
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
           </button>
 
-          <!-- Category Quick Picker Title -->
           <button type="button" onclick="openCategoryQuickPicker()" class="flex items-center gap-1.5 min-w-0 text-right hover:bg-white/10 px-2 py-1 rounded-lg transition cursor-pointer">
             <h1 id="top-bar-title" class="text-base font-black truncate">جميع الحسابات</h1>
             <span class="text-xs opacity-90 shrink-0">▾</span>
@@ -123,9 +120,7 @@
         <!-- Right App Bar Actions -->
         <div class="flex items-center gap-1 shrink-0">
           <button type="button" onclick="toggleSearchBar()" aria-label="البحث" class="w-9 h-9 rounded-lg hover:bg-white/15 flex items-center justify-center cursor-pointer">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z" />
-            </svg>
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/></svg>
           </button>
 
           <button type="button" onclick="openReportsModal()" aria-label="التقارير" class="h-8.5 px-2.5 rounded-lg hover:bg-white/15 flex items-center justify-center cursor-pointer">
@@ -135,9 +130,7 @@
           <!-- Overflow Menu (⋮) -->
           <div class="relative">
             <button type="button" onclick="toggleOverflowMenu()" aria-label="خيارات إضافية" class="w-9 h-9 rounded-lg hover:bg-white/15 flex items-center justify-center cursor-pointer">
-              <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
-                <circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/>
-              </svg>
+              <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
             </button>
 
             <div id="overflow-menu" class="hidden absolute left-0 top-10 w-56 bg-white dark:bg-[#0F172A] text-slate-900 dark:text-slate-100 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-700 py-1 z-50 text-xs font-extrabold">
@@ -154,18 +147,12 @@
         </div>
       </div>
 
-      <!-- Expandable Search Bar -->
+      <!-- Expandable Instant Search Bar -->
       <div id="search-drawer" class="hidden px-3 pb-2.5">
-        <input
-          type="search"
-          id="main-search-input"
-          oninput="renderAccountsList()"
-          placeholder="ابحث باسم الحساب أو رقم الهاتف أو التفاصيل..."
-          class="w-full h-9 px-3 rounded-lg bg-white text-slate-900 text-xs font-bold focus:outline-none shadow-inner"
-        />
+        <input type="search" id="main-search-input" oninput="renderAccountsList()" placeholder="ابحث باسم الحساب أو رقم الهاتف أو التفاصيل..." class="w-full h-9 px-3 rounded-lg bg-white text-slate-900 text-xs font-bold focus:outline-none shadow-inner" />
       </div>
 
-      <!-- Horizontal Category Pills Strip -->
+      <!-- Horizontal Category Pills Strip (#0284C7) -->
       <div class="px-2.5 py-1.5 bg-[#0284C7] dark:bg-[#075985] flex items-center gap-1.5 overflow-x-auto text-xs font-black" id="category-pill-bar">
         <!-- Rendered dynamically -->
       </div>
@@ -192,61 +179,44 @@
       </div>
     </div>
 
-    <!-- Quick Add Entry Accordion Bar -->
-    <div class="px-3.5 py-2.5 bg-white dark:bg-[#111827] border-b border-slate-200 dark:border-slate-800">
-      <form id="quickAddForm" onsubmit="handleAddTransaction(event)" class="grid grid-cols-2 sm:grid-cols-12 gap-2 items-end">
-        <div class="col-span-2 sm:col-span-3">
-          <label class="block text-[10px] font-extrabold text-slate-600 dark:text-slate-400 mb-0.5">اسم الشخص *</label>
-          <input type="text" id="tx-person" list="persons-datalist" required placeholder="الاسم..." class="w-full h-9 px-2.5 text-xs font-bold bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:outline-none" />
-          <datalist id="persons-datalist"></datalist>
+    <!-- GRAND TOTALS: إجمالي لنا & إجمالي علينا -->
+    <section class="max-w-6xl w-full mx-auto px-3.5 pt-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+      <div class="bg-white dark:bg-[#111827] rounded-xl p-3 border-2 border-emerald-200 dark:border-emerald-800/80 shadow-xs">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-black text-emerald-800 dark:text-emerald-300">إجمالي لنا</span>
+          <span class="px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950 text-[#15803d] dark:text-emerald-400 text-[10px] font-black border border-emerald-200 dark:border-emerald-800" id="lana-term-badge">مدين لنا</span>
         </div>
-
-        <div class="col-span-1 sm:col-span-2">
-          <label class="block text-[10px] font-extrabold text-slate-600 dark:text-slate-400 mb-0.5">النوع *</label>
-          <select id="tx-direction" class="w-full h-9 px-1.5 text-xs font-extrabold bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:outline-none">
-            <option value="لنا">لنا (+)</option>
-            <option value="علينا">علينا (-)</option>
-          </select>
+        <div class="mt-2 pt-2 border-t border-emerald-100 dark:border-slate-800 grid grid-cols-2 gap-2">
+          <div><span class="text-[10px] text-slate-500 block">بالدولار ($)</span><span id="total-lana-usd" class="text-base sm:text-lg font-black text-[#15803d] dark:text-emerald-400 tabular-nums">$0.00</span></div>
+          <div><span id="total-lana-local-label" class="text-[10px] text-slate-500 block">بالعملة المحلية</span><span id="total-lana-syp" class="text-base sm:text-lg font-black text-emerald-800 dark:text-emerald-300 tabular-nums">0 ل.س</span></div>
         </div>
+      </div>
 
-        <div class="col-span-1 sm:col-span-2">
-          <label class="block text-[10px] font-extrabold text-slate-600 dark:text-slate-400 mb-0.5">العملة *</label>
-          <select id="tx-currency" class="w-full h-9 px-1.5 text-xs font-extrabold bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:outline-none">
-            <option value="USD">USD $</option>
-            <option value="SYP" id="opt-tx-local-currency">ل.س</option>
-          </select>
+      <div class="bg-white dark:bg-[#111827] rounded-xl p-3 border-2 border-rose-200 dark:border-rose-900/80 shadow-xs">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-black text-rose-800 dark:text-rose-300">إجمالي علينا</span>
+          <span class="px-2 py-0.5 rounded-full bg-rose-50 dark:bg-rose-950 text-[#b91c1c] dark:text-rose-400 text-[10px] font-black border border-rose-200 dark:border-rose-800" id="alayna-term-badge">دائن علينا</span>
         </div>
-
-        <div class="col-span-2 sm:col-span-3">
-          <label class="block text-[10px] font-extrabold text-slate-600 dark:text-slate-400 mb-0.5">المبلغ *</label>
-          <div class="relative flex items-center">
-            <input type="number" step="any" id="tx-amount" required placeholder="0.00" class="w-full h-9 pl-9 pr-2 text-xs font-black bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:outline-none tabular-nums" />
-            <button type="button" onclick="openCalculator('tx-amount')" class="absolute left-1 top-1/2 -translate-y-1/2 w-7 h-7 rounded bg-sky-100 text-sky-800 flex items-center justify-center font-bold">🧮</button>
-          </div>
+        <div class="mt-2 pt-2 border-t border-rose-100 dark:border-slate-800 grid grid-cols-2 gap-2">
+          <div><span class="text-[10px] text-slate-500 block">بالدولار ($)</span><span id="total-alayna-usd" class="text-base sm:text-lg font-black text-[#b91c1c] dark:text-rose-400 tabular-nums">$0.00</span></div>
+          <div><span id="total-alayna-local-label" class="text-[10px] text-slate-500 block">بالعملة المحلية</span><span id="total-alayna-syp" class="text-base sm:text-lg font-black text-rose-800 dark:text-rose-300 tabular-nums">0 ل.س</span></div>
         </div>
+      </div>
+    </section>
 
-        <div class="col-span-2 sm:col-span-2 flex gap-1">
-          <input type="date" id="tx-date" required class="w-full h-9 px-1.5 text-[10px] font-bold bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:outline-none" />
-          <button type="submit" class="h-9 px-3 rounded-lg bg-[#0EA5E9] hover:bg-sky-600 text-white text-xs font-black shrink-0 cursor-pointer">إضافة</button>
-        </div>
-      </form>
-    </div>
+    <!-- Scrollable Accounts Cards List -->
+    <main id="accounts-list" class="flex-1 max-w-5xl w-full mx-auto px-3.5 py-3 space-y-2.5 pb-20"></main>
 
-    <!-- Scrollable Accounts List Cards -->
-    <main id="accounts-list" class="flex-1 max-w-5xl w-full mx-auto px-3 py-3 space-y-2.5 pb-20"></main>
-
-    <!-- Fixed Bottom Summary Bar -->
+    <!-- Fixed Bottom Summary Bar (#C7D0D8) -->
     <footer class="fixed bottom-0 inset-x-0 z-40 bg-[#C7D0D8] dark:bg-[#1E293B] border-t border-slate-400/50 dark:border-slate-700 px-3.5 py-2 flex items-center justify-between gap-2 shadow-2xl no-print">
-      <div class="flex items-center gap-4 text-xs font-black text-slate-900 dark:text-slate-100 tabular-nums">
+      <div class="flex items-center gap-3 text-xs font-black text-slate-900 dark:text-slate-100 tabular-nums">
         <span id="bottom-lana-text" class="text-emerald-800 dark:text-emerald-400">له: 0</span>
         <span id="bottom-alayna-text" class="text-rose-800 dark:text-rose-400">عليه: 0</span>
       </div>
 
-      <div class="flex items-center gap-2">
-        <button type="button" onclick="openAddNewPersonPrompt()" class="h-8.5 px-3 rounded-lg bg-[#0284C7] hover:bg-sky-700 text-white text-xs font-black shadow-xs transition cursor-pointer flex items-center gap-1">
-          <span>+ حساب جديد</span>
-        </button>
-      </div>
+      <button type="button" onclick="openAddEntryModal()" class="h-8.5 px-3 rounded-lg bg-[#0284C7] hover:bg-sky-700 text-white text-xs font-black shadow-xs transition cursor-pointer flex items-center gap-1">
+        <span>+ إضافة حساب / حركة</span>
+      </button>
     </footer>
   </div>
 
@@ -257,42 +227,138 @@
       <div class="flex items-center gap-2.5">
         <div class="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center font-black">📖</div>
         <div>
-          <h2 class="text-sm font-black">دفتر محترح سوريا</h2>
-          <p class="text-[10px] opacity-80 font-bold">نظام الديون وصناديق الحسابات</p>
+          <h2 class="text-sm font-black">دفتر محترف سوريا</h2>
+          <p class="text-[10px] opacity-80 font-bold">إدارة الديون وصناديق الحسابات</p>
         </div>
       </div>
       <button onclick="closeNavDrawer()" class="w-8 h-8 rounded-lg hover:bg-white/20 flex items-center justify-center font-bold">✕</button>
     </div>
 
     <div class="flex-1 overflow-y-auto p-3 space-y-1 text-xs font-black">
-      <button onclick="closeNavDrawer(); showAllSections()" class="w-full p-2.5 text-right rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2.5">
+      <button onclick="closeNavDrawer(); showMainScreen()" class="w-full p-2.5 text-right rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2">
         <span>🏠 الواجهة الرئيسية</span>
       </button>
-      <button onclick="closeNavDrawer(); scrollToDebtors()" class="w-full p-2.5 text-right rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2.5 text-emerald-700 dark:text-emerald-400">
+      <button onclick="closeNavDrawer(); setBalanceFilter('لنا')" class="w-full p-2.5 text-right rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 text-emerald-700 dark:text-emerald-400">
         <span>📈 قسم المديونين (لنا)</span>
       </button>
-      <button onclick="closeNavDrawer(); scrollToCreditors()" class="w-full p-2.5 text-right rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2.5 text-rose-700 dark:text-rose-400">
+      <button onclick="closeNavDrawer(); setBalanceFilter('علينا')" class="w-full p-2.5 text-right rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 text-rose-700 dark:text-rose-400">
         <span>📉 قسم الدائنين (علينا)</span>
       </button>
-      <button onclick="closeNavDrawer(); openSettingsScreen()" class="w-full p-2.5 text-right rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2.5">
+      <button onclick="closeNavDrawer(); openSettingsScreen()" class="w-full p-2.5 text-right rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2">
         <span>📂 إدارة التصنيفات والمجموعات</span>
       </button>
-      <button onclick="closeNavDrawer(); openReportsModal()" class="w-full p-2.5 text-right rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2.5">
-        <span>📊 تقارير PDF / Excel</span>
+      <button onclick="closeNavDrawer(); openReportsModal()" class="w-full p-2.5 text-right rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2">
+        <span>📊 تقارير PDF / Excel الجاهزة</span>
       </button>
-      <button onclick="closeNavDrawer(); openSettingsScreen()" class="w-full p-2.5 text-right rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2.5">
+      <button onclick="closeNavDrawer(); openSettingsScreen()" class="w-full p-2.5 text-right rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2">
         <span>⚙️ الإعدادات وشعار الشركة</span>
       </button>
-      <button onclick="closeNavDrawer(); exportBackupJSON()" class="w-full p-2.5 text-right rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2.5">
+      <button onclick="closeNavDrawer(); exportBackupJSON()" class="w-full p-2.5 text-right rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2">
         <span>💾 تصدير قاعدة البيانات (JSON)</span>
       </button>
+      <button onclick="closeNavDrawer(); openExitBackupModal()" class="w-full p-2.5 text-right rounded-xl hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-600 flex items-center gap-2">
+        <span>🚪 حفظ وحماية الخروج</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- MODAL: ADD ACCOUNT / ENTRY MODAL (#0EA5E9 HEADER) -->
+  <div id="addEntryModal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-slate-900/60 backdrop-blur-xs p-0 sm:p-4 overflow-y-auto no-print">
+    <div class="bg-white dark:bg-[#111827] rounded-t-3xl sm:rounded-2xl max-w-lg w-full shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden my-0 sm:my-4">
+      <div class="px-4 py-3 bg-[#0EA5E9] text-white flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="openCalculator('modal-add-amount')" class="w-8 h-8 rounded bg-white/20 hover:bg-white/30 text-white flex items-center justify-center font-bold" title="حاسبة رقمية">⌨️</button>
+          <h3 class="text-xs sm:text-sm font-black">إضافة حساب جديد / حركة مالية</h3>
+        </div>
+        <button onclick="closeAddEntryModal()" class="w-8 h-8 rounded bg-white/20 text-white font-bold flex items-center justify-center">↩</button>
+      </div>
+
+      <form id="addEntryForm" onsubmit="handleSaveAddEntryModal(event)" class="p-4 space-y-3">
+        <div>
+          <label class="block text-[11px] font-extrabold text-slate-700 dark:text-slate-300 mb-1">اسم الشخص / الحساب *</label>
+          <input type="text" id="modal-add-person" list="persons-datalist" required placeholder="اكتب أو اختر اسم الحساب..." class="w-full h-10 px-3 text-xs font-bold bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none" />
+          <datalist id="persons-datalist"></datalist>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[11px] font-extrabold text-slate-700 dark:text-slate-300 mb-1">المبلغ *</label>
+            <div class="relative flex items-center">
+              <input type="number" step="any" id="modal-add-amount" required oninput="updateModalTafqeetPreview(this.value)" placeholder="0.00" class="w-full h-10 pl-9 pr-2.5 text-xs font-black bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none tabular-nums" />
+              <button type="button" onclick="openCalculator('modal-add-amount')" class="absolute left-1 top-1/2 -translate-y-1/2 w-7 h-7 rounded bg-sky-100 text-sky-800 font-bold text-xs">🧮</button>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-extrabold text-slate-700 dark:text-slate-300 mb-1">العملة *</label>
+            <select id="modal-add-currency" onchange="updateModalTafqeetPreview(document.getElementById('modal-add-amount').value)" class="w-full h-10 px-2 text-xs font-extrabold bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none">
+              <option value="SYP">عملة محلية (ل.س)</option>
+              <option value="USD">دولار أمريكي ($)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Tafqeet Live Text Preview -->
+        <div id="modal-tafqeet-preview" class="text-[11px] font-bold text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-950/50 p-2 rounded-lg border border-sky-200 dark:border-sky-800 text-center min-h-[30px] flex items-center justify-center">
+          أدخل المبلغ لمعاينة التفقيط كتابةً...
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[11px] font-extrabold text-slate-700 dark:text-slate-300 mb-1">رقم الهاتف (اختياري)</label>
+            <input type="text" id="modal-add-phone" placeholder="+963 9XX XXX XXX" dir="ltr" class="w-full h-10 px-2.5 text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white text-right focus:outline-none" />
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-extrabold text-slate-700 dark:text-slate-300 mb-1">التاريخ</label>
+            <input type="date" id="modal-add-date" required class="w-full h-10 px-2 text-[11px] font-bold bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[11px] font-extrabold text-slate-700 dark:text-slate-300 mb-1">التصنيف</label>
+            <select id="modal-add-category" class="w-full h-10 px-2 text-xs font-bold bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none">
+              <!-- Categories populated -->
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-extrabold text-slate-700 dark:text-slate-300 mb-1">سقف الحساب (اختياري)</label>
+            <input type="number" step="any" id="modal-add-creditlimit" placeholder="مثال: 5000" class="w-full h-10 px-2.5 text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none tabular-nums" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-extrabold text-slate-700 dark:text-slate-300 mb-1">تفاصيل المادة</label>
+          <input type="text" id="modal-add-details" placeholder="مثال: دفعة حساب، بضائع..." class="w-full h-10 px-3 text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none">
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-extrabold text-slate-700 dark:text-slate-300 mb-1">نوع الحركة المضافة *</label>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" id="btn-dir-lana" onclick="setModalAddDirection('لنا')" class="h-10 rounded-xl font-black text-xs border bg-emerald-600 text-white cursor-pointer">
+              لنا (دين عليه +)
+            </button>
+            <button type="button" id="btn-dir-alayna" onclick="setModalAddDirection('علينا')" class="h-10 rounded-xl font-black text-xs border bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 cursor-pointer">
+              علينا (مستحق له -)
+            </button>
+          </div>
+          <input type="hidden" id="modal-add-direction" value="لنا">
+        </div>
+
+        <div class="pt-2 flex gap-2">
+          <button type="submit" class="flex-1 h-10 rounded-xl bg-[#0EA5E9] hover:bg-sky-600 text-white font-black text-xs shadow-xs cursor-pointer">حفظ الحساب والحركة</button>
+          <button type="button" onclick="closeAddEntryModal()" class="h-10 px-4 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs cursor-pointer">إلغاء</button>
+        </div>
+      </form>
     </div>
   </div>
 
   <!-- SCREEN 2: FULL SCREEN PERSON BOX VIEW -->
   <div id="person-box-screen" class="hidden min-h-screen flex flex-col bg-[#EFEFEF] dark:bg-[#0B1120] no-print">
     <header class="bg-[#0EA5E9] dark:bg-[#0369A1] text-white sticky top-0 z-30 shadow-md px-3.5 py-2.5 flex items-center justify-between gap-2">
-      <div class="flex items-center gap-2.5 min-w-0">
+      <div class="flex items-center gap-2 min-w-0">
         <button type="button" onclick="closePersonBoxScreen()" class="h-9 px-3 rounded-lg bg-white/20 hover:bg-white/30 text-white text-xs font-black flex items-center gap-1 transition cursor-pointer shrink-0">
           <span>← رجوع</span>
         </button>
@@ -305,11 +371,10 @@
       </div>
 
       <div class="flex items-center gap-1 shrink-0">
+        <button type="button" id="btn-call-phone" onclick="callPersonPhone()" class="w-8.5 h-8.5 rounded-lg bg-white/20 hover:bg-white/30 text-white flex items-center justify-center font-bold" title="اتصال">📞</button>
+        <button type="button" onclick="whatsappPersonPhone()" class="w-8.5 h-8.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center font-bold" title="واتساب">💬</button>
         <button type="button" onclick="openPrintPersonStatement(activePersonId)" class="h-8.5 px-2.5 rounded-lg bg-white/20 hover:bg-white/30 text-white text-xs font-black transition cursor-pointer">
           <span>طباعة PDF</span>
-        </button>
-        <button type="button" onclick="sharePersonStatement(activePersonId)" class="h-8.5 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black transition cursor-pointer">
-          <span>مشاركة</span>
         </button>
       </div>
     </header>
@@ -330,8 +395,10 @@
         </div>
       </section>
 
-      <!-- Quick Add Form -->
-      <section class="p-3 rounded-xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 shadow-xs">
+      <!-- Quick Add Buttons (+ إضافة دين بالأحمر / + إضافة دفعة بالأخضر) -->
+      <section class="p-3 rounded-xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 shadow-xs space-y-2.5">
+        <h4 class="text-xs font-black text-brand-800 dark:text-blue-400">إضافة حركة سريعة لهذا الحساب مباشرة</h4>
+
         <form onsubmit="handleAddTransactionInsideBox(event)" class="grid grid-cols-2 sm:grid-cols-12 gap-2 items-end">
           <div class="col-span-1 sm:col-span-2">
             <select id="box-add-direction" class="w-full h-9 px-1.5 text-xs font-extrabold bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white">
@@ -365,9 +432,18 @@
         </form>
       </section>
 
-      <!-- Chronological Transactions List with Running Balances -->
+      <!-- Search & Filter Bar inside Person Box -->
+      <section class="flex items-center justify-between gap-2">
+        <div class="relative flex-1">
+          <input type="text" id="box-tx-search" oninput="renderPersonBoxScreenContent(activePersonId)" placeholder="بحث في تدوينات هذا الشخص..." class="w-full h-9 px-3 text-xs bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none">
+        </div>
+        <span id="box-tx-count" class="text-xs font-black text-slate-500 shrink-0"></span>
+      </section>
+
+      <!-- Chronological Transaction List with Running Cumulative Balances -->
       <section id="box-transactions-list" class="space-y-2"></section>
 
+      <!-- Danger Delete Person Box Button -->
       <div class="pt-4 text-center">
         <button type="button" onclick="deleteCurrentPersonBox()" class="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-700 text-xs font-black">🗑️ حذف الصندوق والشخص بالكامل</button>
       </div>
@@ -378,21 +454,21 @@
   <div id="settings-screen" class="hidden min-h-screen flex flex-col bg-[#EFEFEF] dark:bg-[#0B1120] no-print">
     <header class="bg-[#0EA5E9] text-white sticky top-0 z-30 shadow-md px-3.5 py-2.5 flex items-center justify-between">
       <button type="button" onclick="closeSettingsScreen()" class="h-9 px-3 rounded-lg bg-white/20 text-white text-xs font-black">← رجوع للرئيسية</button>
-      <h2 class="text-base font-black">إعدادات البرنامج وشعار الشركة</h2>
+      <h2 class="text-base font-black">إعدادات البرنامج والبيانات</h2>
       <button type="button" onclick="saveProgramSettings()" class="h-9 px-3.5 rounded-lg bg-white text-[#0EA5E9] text-xs font-black">حفظ الكل</button>
     </header>
 
     <main class="flex-1 max-w-3xl w-full mx-auto px-3 py-4 space-y-4 pb-20 text-xs">
       <section class="bg-white dark:bg-[#111827] p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-3">
-        <h3 class="font-black text-sky-600 border-b pb-1.5">1. إعدادات الفاتورة وشعار الشركة للـ PDF</h3>
+        <h3 class="font-black text-sky-600 border-b pb-1.5">1. البيانات الشخصية وشعار الشعار المطبوع للـ PDF</h3>
         <div class="flex items-center gap-2">
           <input type="file" id="set-logoFile" accept="image/*" onchange="handleLogoUpload(event)" class="hidden" />
-          <button type="button" onclick="document.getElementById('set-logoFile').click()" class="h-9 px-3 rounded-lg bg-sky-50 text-sky-800 border border-sky-200 font-bold">📁 رفع صورة الشعار</button>
+          <button type="button" onclick="document.getElementById('set-logoFile').click()" class="h-9 px-3 rounded-lg bg-sky-50 text-sky-800 border border-sky-200 font-bold">📁 رفع صورة الشعار من الجهاز</button>
           <button type="button" id="delete-logo-btn" onclick="deleteCompanyLogo()" class="h-9 px-2.5 rounded-lg bg-rose-50 text-rose-700 font-bold hidden">🗑️ حذف الشعار</button>
         </div>
 
         <div class="grid grid-cols-2 gap-2">
-          <input type="text" id="set-companyName" oninput="updateLiveInvoicePreview()" placeholder="اسم الشركة..." class="h-9 px-2.5 rounded-lg border bg-slate-50 dark:bg-slate-900">
+          <input type="text" id="set-companyName" oninput="updateLiveInvoicePreview()" placeholder="اسم الشركة / المتجر..." class="h-9 px-2.5 rounded-lg border bg-slate-50 dark:bg-slate-900">
           <input type="text" id="set-companyPhone" oninput="updateLiveInvoicePreview()" dir="ltr" placeholder="رقم الهاتف..." class="h-9 px-2.5 rounded-lg border bg-slate-50 dark:bg-slate-900 text-right">
         </div>
         <input type="text" id="set-companyFooter" oninput="updateLiveInvoicePreview()" placeholder="ملاحظة أسفل الفاتورة..." class="w-full h-9 px-2.5 rounded-lg border bg-slate-50 dark:bg-slate-900">
@@ -401,12 +477,37 @@
       </section>
 
       <section class="bg-white dark:bg-[#111827] p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-3">
-        <h3 class="font-black text-slate-900 dark:text-white border-b pb-1.5">2. إدارة التصنيفات والمجموعات</h3>
+        <h3 class="font-black text-slate-900 dark:text-white border-b pb-1.5">2. تخصيص المصطلحات العامة والتفقيط وسقف الحساب</h3>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[10px] font-extrabold mb-1">مصطلح الدين (+)</label>
+            <input type="text" id="set-debitTerm" placeholder="مثال: لنا / مدين / مطلوب" class="w-full h-9 px-2.5 rounded-lg border bg-slate-50 dark:bg-slate-900 font-bold">
+          </div>
+          <div>
+            <label class="block text-[10px] font-extrabold mb-1">مصطلح الدفع (-)</label>
+            <input type="text" id="set-creditTerm" placeholder="مثال: علينا / دائن / مستحق" class="w-full h-9 px-2.5 rounded-lg border bg-slate-50 dark:bg-slate-900 font-bold">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <label class="flex items-center gap-2 font-extrabold cursor-pointer">
+            <input type="checkbox" id="set-enableTafqeet" checked class="w-4 h-4 accent-sky-600">
+            <span>تفعيل التفقيط المباشر للمبالغ</span>
+          </label>
+          <label class="flex items-center gap-2 font-extrabold cursor-pointer">
+            <input type="checkbox" id="set-enableCreditLimit" checked class="w-4 h-4 accent-sky-600">
+            <span>تفعيل التنبيه عند تجاوز سقف الحساب</span>
+          </label>
+        </div>
+      </section>
+
+      <section class="bg-white dark:bg-[#111827] p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-3">
+        <h3 class="font-black text-slate-900 dark:text-white border-b pb-1.5">3. إدارة التصنيفات والمجموعات</h3>
         <div id="settings-categories-list" class="space-y-2"></div>
       </section>
 
       <section class="bg-white dark:bg-[#111827] p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-3">
-        <h3 class="font-black text-emerald-600 border-b pb-1.5">3. العملة المحلية المعتمدة</h3>
+        <h3 class="font-black text-emerald-600 border-b pb-1.5">4. العملة المحلية المعتمدة</h3>
         <input type="text" id="set-localCurrencySymbol" placeholder="ل.س" class="w-full h-9 px-3 rounded-lg border bg-slate-50 dark:bg-slate-900 font-black">
       </section>
 
@@ -425,9 +526,25 @@
 
   <div id="reportsModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 no-print">
     <div class="bg-white dark:bg-[#111827] rounded-2xl max-w-sm w-full p-4 shadow-2xl space-y-3 text-xs">
-      <h3 class="font-black border-b pb-1.5">تصدير التقارير الجاهزة (PDF / Excel)</h3>
-      <button type="button" onclick="exportFullSummaryPDF()" class="w-full h-10 rounded-xl bg-emerald-600 text-white font-bold">📊 طباعة كشف إجمالي لكل الحسابات (PDF)</button>
+      <h3 class="font-black border-b pb-1.5">تصدير التقارير الجاهزة (PDF / XLS)</h3>
+      <div class="space-y-1.5">
+        <button type="button" onclick="exportFullSummaryPDF()" class="w-full h-9 px-3 rounded-lg bg-sky-600 text-white font-bold text-right">1. تقرير إجمالي المبالغ لكل الحسابات</button>
+        <button type="button" onclick="exportDetailedPDF()" class="w-full h-9 px-3 rounded-lg bg-sky-700 text-white font-bold text-right">2. تقرير تفصيلي لجميع الحركات</button>
+        <button type="button" onclick="exportCategoryPDF()" class="w-full h-9 px-3 rounded-lg bg-sky-800 text-white font-bold text-right">3. تقرير إجمالي التصنيفات والعملات</button>
+      </div>
       <button type="button" onclick="closeReportsModal()" class="w-full h-9 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold">إغلاق</button>
+    </div>
+  </div>
+
+  <div id="exitModal" class="fixed inset-0 z-[110] hidden items-center justify-center bg-slate-900/70 p-4 no-print">
+    <div class="bg-white dark:bg-[#111827] rounded-2xl max-w-xs w-full p-4 space-y-3 text-center">
+      <h3 class="font-black text-sm text-slate-900 dark:text-white">حفظ قاعدة البيانات قبل الخروج؟</h3>
+      <p class="text-xs text-slate-500 font-bold">هل ترغب بتصدير نسخة احتياطية (JSON) لحماية بياناتك قبل الخروج من التطبيق؟</p>
+      <div class="space-y-1.5 pt-1">
+        <button type="button" onclick="exportBackupJSON(); closeExitBackupModal(); forceExitApp();" class="w-full h-9 rounded-lg bg-emerald-600 text-white font-black text-xs">نعم، تصدير وخروج</button>
+        <button type="button" onclick="forceExitApp()" class="w-full h-9 rounded-lg bg-rose-600 text-white font-black text-xs">خروج بدون تصدير</button>
+        <button type="button" onclick="closeExitBackupModal()" class="w-full h-8 rounded-lg bg-slate-100 dark:bg-slate-800 font-bold text-xs">إلغاء</button>
+      </div>
     </div>
   </div>
 
