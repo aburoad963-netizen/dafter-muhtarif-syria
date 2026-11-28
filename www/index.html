@@ -671,10 +671,12 @@
 
   <!-- Print Area & Hidden Inputs -->
   <div id="print-area" class="print-only"></div>
+  <input type="file" id="json-import-file" accept=".json" onchange="handleImportJSON(event)" class="hidden" />
+  <input type="file" id="logo-upload-file" accept="image/*" onchange="handleLogoUpload(event)" class="hidden" />
 
-  <script src="app.js"></script>
   <script src="license-core.js"></script>
   <script src="license-secret.js"></script>
+  <script src="app.js"></script>
   <script src="license-ui.js"></script>
   <script src="pin-lock.js"></script>
   <script src="biometric.js"></script>
