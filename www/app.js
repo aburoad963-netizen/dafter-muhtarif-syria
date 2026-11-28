@@ -84,23 +84,17 @@ const DEFAULT_STATE = {
 let appState = JSON.parse(localStorage.getItem(STORAGE_KEY)) || DEFAULT_STATE;
 if (!appState.settings) appState.settings = { ...DEFAULT_STATE.settings };
 if (!appState.settings.companyLogo) appState.settings.companyLogo = '';
-if (!appState.settings.logoSize) appState.settings.logoSize = 'md';
-if (!appState.settings.logoPosition) appState.settings.logoPosition = 'side';
 
 let selectedCategoryId = 'ALL';  // ALL | NONE | cat-xxx
 let balanceFilter = 'ALL';       // ALL | لنا | علينا
 let activePersonId = null;
-
-// Multi-Select & Move State
-let multiSelectMode = false;
-let selectedPersonIds = new Set();
-let moveContext = { mode: 'SINGLE', personIds: [], sourceCategoryId: '' };
+let sortModeIndex = 0;           // 0: default, 1: highest balance, 2: alphabetical
 
 // Calculator State
 let calcTargetInputId = null;
 let calcCurrentExpr = '';
 
-// Initialize Theme
+// Theme Initialization
 function initTheme() {
   const savedTheme = localStorage.getItem(THEME_KEY);
   const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
@@ -110,14 +104,8 @@ function initTheme() {
 
 function applyTheme(isDark) {
   const html = document.documentElement;
-  const label = document.getElementById('theme-label');
-  if (isDark) {
-    html.classList.add('dark');
-    if (label) label.textContent = 'نهاري';
-  } else {
-    html.classList.remove('dark');
-    if (label) label.textContent = 'ليلي';
-  }
+  if (isDark) html.classList.add('dark');
+  else html.classList.remove('dark');
   localStorage.setItem(THEME_KEY, isDark ? 'dark' : 'light');
 }
 
@@ -160,40 +148,20 @@ function formatCurrency(val, curr) {
   return num.toLocaleString('en-US', { maximumFractionDigits: 2 }) + ' ' + localSym;
 }
 
-function updateLocalCurrencyLabels() {
-  const sym = getLocalCurrencySymbol();
-
-  const lanaLabel = document.getElementById('total-lana-local-label');
-  const alaynaLabel = document.getElementById('total-alayna-local-label');
-  if (lanaLabel) lanaLabel.textContent = `بالعملة المحلية (${sym})`;
-  if (alaynaLabel) alaynaLabel.textContent = `بالعملة المحلية (${sym})`;
-
-  const optTx = document.getElementById('opt-tx-local-currency');
-  const optBox = document.getElementById('opt-box-local-currency');
-  const optEdit = document.getElementById('opt-edit-local-currency');
-  if (optTx) optTx.textContent = `عملة محلية (${sym})`;
-  if (optBox) optBox.textContent = sym;
-  if (optEdit) optEdit.textContent = `عملة محلية (${sym})`;
-
-  const boxTitle = document.getElementById('screen-net-local-title');
-  if (boxTitle) boxTitle.textContent = `صافي الرصيد بالعملة المحلية (${sym})`;
-}
-
 function showToast(message, isError = false) {
   const toast = document.getElementById('toast');
   const text = document.getElementById('toast-text');
-  const icon = document.getElementById('toast-icon');
-  if (!toast || !text || !icon) return;
+  if (!toast || !text) return;
   text.textContent = message;
-  icon.className = isError ? 'text-rose-400 shrink-0' : 'text-emerald-400 shrink-0';
-  toast.classList.remove('translate-y-28', 'opacity-0');
+  toast.className = `fixed top-16 left-1/2 -translate-x-1/2 z-[120] px-4 py-2.5 rounded-xl text-white text-xs font-bold shadow-xl border no-print transition-all duration-300 ${isError ? 'bg-rose-900 border-rose-700' : 'bg-slate-900 border-slate-700'}`;
+  toast.classList.remove('hidden');
   setTimeout(() => {
-    toast.classList.add('translate-y-28', 'opacity-0');
+    toast.classList.add('hidden');
   }, 3000);
 }
 
 // ==========================================
-// 2. CURRENCY BALANCE & RUNNING BALANCE CALCULATIONS
+// 2. STRICT CURRENCY BALANCES & RUNNING BALANCES
 // ==========================================
 function getPersonNetBalances(personId) {
   let netUSD = 0;
@@ -263,10 +231,113 @@ function updateGrandTotals() {
 }
 
 // ==========================================
-// 3. SCREEN & VIEW NAVIGATION
+// 3. UI CONTROLS, DRAWER, AND OVERFLOW MENU
+// ==========================================
+function openNavDrawer() {
+  document.getElementById('nav-drawer-backdrop')?.classList.remove('hidden');
+  document.getElementById('nav-drawer')?.classList.remove('translate-x-full');
+}
+
+function closeNavDrawer() {
+  document.getElementById('nav-drawer-backdrop')?.classList.add('hidden');
+  document.getElementById('nav-drawer')?.classList.add('translate-x-full');
+}
+
+function toggleSearchBar() {
+  const drawer = document.getElementById('search-drawer');
+  if (!drawer) return;
+  drawer.classList.toggle('hidden');
+  if (!drawer.classList.contains('hidden')) {
+    const input = document.getElementById('main-search-input');
+    if (input) setTimeout(() => input.focus(), 100);
+  }
+}
+
+function toggleOverflowMenu() {
+  const menu = document.getElementById('overflow-menu');
+  if (menu) menu.classList.toggle('hidden');
+}
+
+function closeOverflowMenu() {
+  const menu = document.getElementById('overflow-menu');
+  if (menu) menu.classList.add('hidden');
+}
+
+function openCategoryQuickPicker() {
+  const modal = document.getElementById('categoryQuickModal');
+  const list = document.getElementById('quick-category-picker-list');
+  if (!modal || !list) return;
+
+  let html = `
+    <button type="button" onclick="setCategoryFilter('ALL'); closeCategoryQuickPicker()" class="w-full p-2 text-right rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 font-bold ${selectedCategoryId === 'ALL' ? 'text-[#0284C7] font-black' : ''}">
+      جميع الحسابات
+    </button>
+    <button type="button" onclick="setCategoryFilter('NONE'); closeCategoryQuickPicker()" class="w-full p-2 text-right rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 font-bold ${selectedCategoryId === 'NONE' ? 'text-[#0284C7] font-black' : ''}">
+      بدون تصنيف
+    </button>
+  `;
+
+  appState.categories.forEach(cat => {
+    html += `
+      <button type="button" onclick="setCategoryFilter('${cat.id}'); closeCategoryQuickPicker()" class="w-full p-2 text-right rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 font-bold ${selectedCategoryId === cat.id ? 'text-[#0284C7] font-black' : ''}">
+        ${escapeHTML(cat.name)}
+      </button>
+    `;
+  });
+
+  list.innerHTML = html;
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+}
+
+function closeCategoryQuickPicker() {
+  const modal = document.getElementById('categoryQuickModal');
+  if (modal) {
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+  }
+}
+
+function cycleSortMode() {
+  sortModeIndex = (sortModeIndex + 1) % 3;
+  const labels = ['الافتراضي', 'الأعلى رصيداً', 'أبجدي'];
+  const labelEl = document.getElementById('sort-mode-label');
+  if (labelEl) labelEl.textContent = labels[sortModeIndex];
+  renderAccountsList();
+  showToast(`تم تغيير الترتيب إلى: ${labels[sortModeIndex]}`);
+}
+
+function openReportsModal() {
+  const modal = document.getElementById('reportsModal');
+  if (modal) {
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+  }
+}
+
+function closeReportsModal() {
+  const modal = document.getElementById('reportsModal');
+  if (modal) {
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+  }
+}
+
+function openExitBackupModal() {
+  if (confirm('هل تريد الخروج من التطبيق؟')) {
+    if (window.AndroidNative && typeof AndroidNative.exitApp === 'function') {
+      AndroidNative.exitApp();
+    } else {
+      showToast('تم إغلاق التطبيق');
+    }
+  }
+}
+
+// ==========================================
+// 4. SCREEN NAVIGATION (MAIN, PERSON BOX, SETTINGS)
 // ==========================================
 function showMainScreen() {
-  document.getElementById('main-screen').classList.remove('hidden');
+  document.getElementById('main-view').classList.remove('hidden');
   document.getElementById('person-box-screen').classList.add('hidden');
   document.getElementById('settings-screen').classList.add('hidden');
   window.scrollTo(0, 0);
@@ -277,7 +348,7 @@ function openPersonBoxScreen(personId) {
   if (!person) return;
   activePersonId = personId;
 
-  document.getElementById('main-screen').classList.add('hidden');
+  document.getElementById('main-view').classList.add('hidden');
   document.getElementById('settings-screen').classList.add('hidden');
   document.getElementById('person-box-screen').classList.remove('hidden');
 
@@ -291,16 +362,13 @@ function closePersonBoxScreen() {
 }
 
 function openSettingsScreen() {
-  document.getElementById('main-screen').classList.add('hidden');
+  document.getElementById('main-view').classList.add('hidden');
   document.getElementById('person-box-screen').classList.add('hidden');
   document.getElementById('settings-screen').classList.remove('hidden');
 
   const currentSym = getLocalCurrencySymbol();
   const symEl = document.getElementById('set-localCurrencySymbol');
-  if (symEl) {
-    symEl.value = currentSym;
-    syncPresetDropdownWithInput(currentSym);
-  }
+  if (symEl) symEl.value = currentSym;
 
   const nameEl = document.getElementById('set-companyName');
   if (nameEl) nameEl.value = appState.settings.companyName || '';
@@ -310,12 +378,6 @@ function openSettingsScreen() {
 
   const footerEl = document.getElementById('set-companyFooter');
   if (footerEl) footerEl.value = appState.settings.companyFooter || '';
-
-  const sizeEl = document.getElementById('set-logoSize');
-  if (sizeEl) sizeEl.value = appState.settings.logoSize || 'md';
-
-  const posEl = document.getElementById('set-logoPosition');
-  if (posEl) posEl.value = appState.settings.logoPosition || 'side';
 
   updateLiveInvoicePreview();
   renderCategoryManagementUI();
@@ -329,8 +391,8 @@ function closeSettingsScreen() {
 
 function scrollToQuickAdd() {
   showMainScreen();
-  const section = document.getElementById('quickAddSection');
-  if (section) section.scrollIntoView({ behavior: 'smooth' });
+  const form = document.getElementById('quickAddForm');
+  if (form) form.scrollIntoView({ behavior: 'smooth' });
   const input = document.getElementById('tx-person');
   if (input) setTimeout(() => input.focus(), 300);
 }
@@ -353,100 +415,70 @@ function showAllSections() {
   showMainScreen();
   setBalanceFilter('ALL');
   setCategoryFilter('ALL');
-  const searchInput = document.getElementById('search-input');
-  if (searchInput) searchInput.value = '';
-  renderPersonBoxes();
 }
 
-// Hardware Back Button Integration
-window.handleAndroidBack = function() {
-  const editModal = document.getElementById('editTxModal');
-  if (editModal && !editModal.classList.contains('hidden')) {
-    closeEditTxModal(); return true;
-  }
-  const calcModal = document.getElementById('calculatorModal');
-  if (calcModal && !calcModal.classList.contains('hidden')) {
-    closeCalculator(); return true;
-  }
-  const catModal = document.getElementById('categoryModal');
-  if (catModal && !catModal.classList.contains('hidden')) {
-    closeCategoryModal(); return true;
-  }
-  const personScreen = document.getElementById('person-box-screen');
-  if (personScreen && !personScreen.classList.contains('hidden')) {
-    closePersonBoxScreen(); return true;
-  }
-  const settingsScreen = document.getElementById('settings-screen');
-  if (settingsScreen && !settingsScreen.classList.contains('hidden')) {
-    closeSettingsScreen(); return true;
-  }
-  return false;
-};
-
 // ==========================================
-// 4. CATEGORIES & PERSONS RENDERING
+// 5. RENDERING CATEGORY PILLS & ACCOUNTS LIST
 // ==========================================
-function populateCategoryDropdowns() {
-  const selects = ['tx-category', 'main-cat-filter', 'box-screen-category'];
-  selects.forEach(selectId => {
-    const el = document.getElementById(selectId);
-    if (!el) return;
-
-    if (selectId === 'main-cat-filter') {
-      let html = `<option value="ALL">كل التصنيفات</option>`;
-      html += `<option value="NONE">بدون تصنيف</option>`;
-      appState.categories.forEach(c => {
-        html += `<option value="${c.id}">${escapeHTML(c.name)}</option>`;
-      });
-      el.innerHTML = html;
-      el.value = selectedCategoryId;
-    } else {
-      let html = selectId === 'box-screen-category' ? '' : `<option value="">بدون تصنيف</option>`;
-      if (selectId === 'box-screen-category') html += `<option value="">بدون تصنيف</option>`;
-      appState.categories.forEach(c => {
-        html += `<option value="${c.id}">${escapeHTML(c.name)}</option>`;
-      });
-      el.innerHTML = html;
-    }
-  });
-
-  const datalist = document.getElementById('persons-datalist');
-  if (datalist) {
-    datalist.innerHTML = appState.persons.map(p => `<option value="${escapeHTML(p.name)}">`).join('');
-  }
-}
-
 function setCategoryFilter(catId) {
   selectedCategoryId = catId;
-  renderPersonBoxes();
+  const category = appState.categories.find(c => c.id === catId);
+  const titleEl = document.getElementById('top-bar-title');
+  if (titleEl) {
+    titleEl.textContent = catId === 'ALL' ? 'جميع الحسابات' : catId === 'NONE' ? 'بدون تصنيف' : (category ? category.name : 'جميع الحسابات');
+  }
+
+  renderCategoryPills();
+  renderAccountsList();
 }
 
 function setBalanceFilter(filter) {
   balanceFilter = filter;
+  const mainFilterEl = document.getElementById('main-balance-filter');
+  if (mainFilterEl) mainFilterEl.value = filter;
+
   ['ALL', 'لنا', 'علينا'].forEach(f => {
     const btn = document.getElementById(`filter-${f}`);
     if (btn) {
-      if (f === filter) {
-        btn.className = 'h-8 px-2.5 rounded-lg bg-brand-800 dark:bg-brand-600 text-white transition cursor-pointer';
-      } else {
-        btn.className = 'h-8 px-2.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 transition cursor-pointer';
-      }
+      btn.className = f === filter
+        ? 'h-8 px-2.5 rounded-lg bg-brand-800 text-white transition cursor-pointer'
+        : 'h-8 px-2.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 transition cursor-pointer';
     }
   });
-  renderPersonBoxes();
+
+  renderAccountsList();
 }
 
-function syncCategoryForExistingPerson(name) {
-  const trimmed = name.trim();
-  const existing = appState.persons.find(p => p.name.trim() === trimmed);
-  const catSelect = document.getElementById('tx-category');
-  if (existing && catSelect) {
-    catSelect.value = existing.categoryId || '';
-  }
+function renderCategoryPills() {
+  const container = document.getElementById('category-pill-bar');
+  if (!container) return;
+
+  let html = `
+    <button type="button" onclick="setCategoryFilter('ALL')" class="px-3 py-1 rounded-full whitespace-nowrap cursor-pointer transition ${selectedCategoryId === 'ALL' ? 'bg-white text-[#0284C7] shadow-xs font-black' : 'bg-white/15 text-white hover:bg-white/25'}">
+      الكل
+    </button>
+    <button type="button" onclick="setCategoryFilter('NONE')" class="px-3 py-1 rounded-full whitespace-nowrap cursor-pointer transition ${selectedCategoryId === 'NONE' ? 'bg-white text-[#0284C7] shadow-xs font-black' : 'bg-white/15 text-white hover:bg-white/25'}">
+      بدون تصنيف
+    </button>
+  `;
+
+  appState.categories.forEach(c => {
+    const isActive = selectedCategoryId === c.id;
+    html += `
+      <button type="button" onclick="setCategoryFilter('${c.id}')" class="px-3 py-1 rounded-full whitespace-nowrap cursor-pointer transition ${isActive ? 'bg-white text-[#0284C7] shadow-xs font-black' : 'bg-white/15 text-white hover:bg-white/25'}">
+        ${escapeHTML(c.name)}
+      </button>
+    `;
+  });
+
+  container.innerHTML = html;
 }
 
-function renderPersonBoxes() {
-  const query = (document.getElementById('search-input')?.value || '').trim().toLowerCase();
+function renderAccountsList() {
+  renderCategoryPills();
+
+  const query = (document.getElementById('main-search-input')?.value || document.getElementById('search-input')?.value || '').trim().toLowerCase();
+  const selectedCurr = document.getElementById('main-currency-filter')?.value || 'SYP';
 
   let filtered = appState.persons.filter(person => {
     if (selectedCategoryId === 'NONE' && person.categoryId) return false;
@@ -461,7 +493,16 @@ function renderPersonBoxes() {
     return true;
   });
 
-  // Separate persons into Debtors (لنا), Creditors (علينا), and Balanced (0)
+  if (sortModeIndex === 1) {
+    filtered.sort((a, b) => {
+      const bUSD = Math.abs(getPersonNetBalances(b.id).netUSD);
+      const aUSD = Math.abs(getPersonNetBalances(a.id).netUSD);
+      return bUSD - aUSD;
+    });
+  } else if (sortModeIndex === 2) {
+    filtered.sort((a, b) => a.name.localeCompare(b.name));
+  }
+
   const debtors = [];
   const creditors = [];
   const others = [];
@@ -479,27 +520,22 @@ function renderPersonBoxes() {
     else others.push(person);
   });
 
-  document.getElementById('debtors-count').textContent = debtors.length;
-  document.getElementById('creditors-count').textContent = creditors.length;
+  const countEl = document.getElementById('accounts-count-num');
+  if (countEl) countEl.textContent = `(${filtered.length})`;
 
-  renderPersonsListIntoContainer('debtors-list', debtors);
-  renderPersonsListIntoContainer('creditors-list', creditors);
+  renderPersonsListIntoContainer('debtors-list', debtors, selectedCurr);
+  renderPersonsListIntoContainer('creditors-list', creditors, selectedCurr);
+  renderPersonsListIntoContainer('accounts-list', filtered, selectedCurr);
 
-  const othersSection = document.getElementById('others-section');
-  if (others.length > 0 && balanceFilter === 'ALL') {
-    othersSection.classList.remove('hidden');
-    renderPersonsListIntoContainer('others-list', others);
-  } else {
-    othersSection.classList.add('hidden');
-  }
+  updateBottomSummaryBar(selectedCurr);
 }
 
-function renderPersonsListIntoContainer(containerId, personsList) {
+function renderPersonsListIntoContainer(containerId, personsList, curr) {
   const container = document.getElementById(containerId);
   if (!container) return;
 
   if (personsList.length === 0) {
-    container.innerHTML = `<div class="p-4 rounded-2xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 text-center text-xs font-bold text-slate-400">لا توجد حسابات مسجلة في هذا القسم</div>`;
+    container.innerHTML = `<div class="p-3.5 rounded-xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 text-center text-xs font-bold text-slate-400">لا توجد حسابات مسجلة في هذا القسم</div>`;
     return;
   }
 
@@ -508,74 +544,78 @@ function renderPersonsListIntoContainer(containerId, personsList) {
     const category = appState.categories.find(c => c.id === person.categoryId);
     const catName = category ? category.name : 'بدون تصنيف';
 
-    const hasUSD = netUSD !== 0;
-    const hasSYP = netSYP !== 0;
-
-    let usdHTML = hasUSD ? `
-      <div class="text-right">
-        <span class="text-[10px] font-bold text-slate-400 block">$ دولار</span>
-        <span class="text-xs sm:text-sm font-black tabular-nums ${netUSD > 0 ? 'text-[#15803d] dark:text-emerald-400' : 'text-[#b91c1c] dark:text-rose-400'}">
-          ${formatCurrency(netUSD, 'USD')} (${netUSD > 0 ? 'لنا' : 'علينا'})
-        </span>
-      </div>
-    ` : '';
-
-    let sypHTML = hasSYP ? `
-      <div class="text-right">
-        <span class="text-[10px] font-bold text-slate-400 block">عملة محلية</span>
-        <span class="text-xs sm:text-sm font-black tabular-nums ${netSYP > 0 ? 'text-[#15803d] dark:text-emerald-400' : 'text-[#b91c1c] dark:text-rose-400'}">
-          ${formatCurrency(netSYP, 'SYP')} (${netSYP > 0 ? 'لنا' : 'علينا'})
-        </span>
-      </div>
-    ` : '';
-
-    let fallbackZeroHTML = (!hasUSD && !hasSYP) ? `
-      <span class="text-xs font-black text-slate-400">متعادل (0.00)</span>
-    ` : '';
+    const showNet = curr === 'USD' ? netUSD : netSYP;
+    const isLana = showNet > 0;
+    const isAlayna = showNet < 0;
 
     return `
-      <div class="bg-white dark:bg-[#111827] rounded-2xl p-3.5 border border-slate-200 dark:border-slate-800 shadow-xs hover:border-brand-500/50 transition flex flex-col justify-between gap-3">
-        <div class="flex items-center justify-between gap-2.5">
+      <div class="bg-white dark:bg-[#111827] rounded-xl p-3 border border-slate-200 dark:border-slate-800 shadow-xs hover:border-[#0EA5E9] transition flex flex-col gap-2">
+        <div class="flex items-center justify-between gap-2">
           <div onclick="openPersonBoxScreen('${person.id}')" class="flex items-center gap-2.5 min-w-0 cursor-pointer flex-1">
-            <div class="w-10 h-10 rounded-xl bg-brand-50 dark:bg-brand-900/50 text-brand-800 dark:text-blue-300 border border-brand-200 dark:border-brand-800 flex items-center justify-center font-black text-sm shrink-0">
+            <div class="w-9 h-9 rounded-lg bg-sky-50 dark:bg-sky-950 text-[#0284C7] dark:text-sky-300 font-black text-xs flex items-center justify-center shrink-0">
               ${escapeHTML(person.name.charAt(0))}
             </div>
             <div class="min-w-0">
               <h4 class="text-xs sm:text-sm font-black text-slate-900 dark:text-white truncate">${escapeHTML(person.name)}</h4>
-              <div class="flex items-center gap-1.5 mt-0.5">
-                <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                  ${escapeHTML(catName)}
-                </span>
-                <span class="text-[10px] font-bold text-slate-400">(${count} حركة)</span>
-              </div>
+              <span class="text-[10px] font-extrabold text-slate-400 block">${escapeHTML(catName)} • (${count} حركات)</span>
             </div>
           </div>
 
-          <div onclick="openPersonBoxScreen('${person.id}')" class="cursor-pointer shrink-0">
-            ${usdHTML}
-            ${sypHTML}
-            ${fallbackZeroHTML}
+          <div onclick="openPersonBoxScreen('${person.id}')" class="cursor-pointer text-left shrink-0">
+            <span class="text-[10px] font-extrabold block text-slate-400">${curr === 'USD' ? 'دولار ($)' : 'محلي'}</span>
+            <span class="text-xs sm:text-sm font-black tabular-nums ${isLana ? 'text-[#15803d] dark:text-emerald-400' : isAlayna ? 'text-[#b91c1c] dark:text-rose-400' : 'text-slate-900 dark:text-white'}">
+              ${formatCurrency(showNet, curr)} (${isLana ? 'له' : isAlayna ? 'عليه' : 'متعادل'})
+            </span>
           </div>
         </div>
 
-        <div class="grid grid-cols-3 gap-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
-          <button type="button" onclick="openPersonBoxScreen('${person.id}')" class="col-span-1 h-9 px-2 rounded-xl bg-brand-800 dark:bg-brand-600 hover:bg-brand-900 text-white text-[11px] font-black flex items-center justify-center gap-1 transition cursor-pointer">
-            <span>فتح الصندوق</span>
-          </button>
-          <button type="button" onclick="openPrintPersonStatement('${person.id}')" class="h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-[11px] font-extrabold flex items-center justify-center gap-1 transition cursor-pointer">
-            <span>طباعة</span>
-          </button>
-          <button type="button" onclick="sharePersonStatement('${person.id}')" class="h-9 rounded-xl bg-emerald-50 dark:bg-emerald-950 text-[#15803d] dark:text-emerald-400 text-[11px] font-extrabold flex items-center justify-center gap-1 transition cursor-pointer">
-            <span>مشاركة</span>
-          </button>
+        <div class="grid grid-cols-3 gap-1 pt-1.5 border-t border-slate-100 dark:border-slate-800 text-[10px] font-bold">
+          <button type="button" onclick="openPersonBoxScreen('${person.id}')" class="h-8 rounded-lg bg-[#0EA5E9] text-white font-black">فتح الصندوق</button>
+          <button type="button" onclick="openPrintPersonStatement('${person.id}')" class="h-8 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">طباعة</button>
+          <button type="button" onclick="sharePersonStatement('${person.id}')" class="h-8 rounded-lg bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-400">مشاركة</button>
         </div>
       </div>
     `;
   }).join('');
 }
 
+function updateBottomSummaryBar(curr) {
+  let totalLana = 0;
+  let totalAlayna = 0;
+
+  appState.persons.forEach(person => {
+    const { netUSD, netSYP } = getPersonNetBalances(person.id);
+    const val = curr === 'USD' ? netUSD : netSYP;
+    if (val > 0) totalLana += val;
+    else if (val < 0) totalAlayna += Math.abs(val);
+  });
+
+  const lanaEl = document.getElementById('bottom-lana-text');
+  const alaynaEl = document.getElementById('bottom-alayna-text');
+
+  if (lanaEl) lanaEl.textContent = `له: ${formatCurrency(totalLana, curr)}`;
+  if (alaynaEl) alaynaEl.textContent = `عليه: ${formatCurrency(totalAlayna, curr)}`;
+}
+
+function openAddNewPersonPrompt() {
+  const name = prompt('أدخل اسم الحساب الجديد:');
+  if (!name || !name.trim()) return;
+
+  const trimmed = name.trim();
+  let person = appState.persons.find(p => p.name.trim() === trimmed);
+  if (!person) {
+    person = { id: 'p-' + Date.now(), name: trimmed, categoryId: '' };
+    appState.persons.push(person);
+    saveState();
+    populateCategoryDropdowns();
+    renderAccountsList();
+    showToast(`تم إنشاء حساب جديد باسم "${trimmed}"`);
+  }
+  openPersonBoxScreen(person.id);
+}
+
 // ==========================================
-// 5. TRANSACTIONS MANAGEMENT & FULL SCREEN BOX
+// 6. TRANSACTIONS & FULL SCREEN PERSON BOX
 // ==========================================
 function handleAddTransaction(e) {
   e.preventDefault();
@@ -589,22 +629,12 @@ function handleAddTransaction(e) {
   const details = document.getElementById('tx-details').value.trim();
   const date = document.getElementById('tx-date').value || todayISO();
 
-  if (!personName) {
-    showToast('يرجى إدخال اسم الشخص أو الجهة', true);
-    return;
-  }
-  if (isNaN(amount) || amount <= 0) {
-    showToast('يرجى إدخال مبلغ صحيح أكبر من الصفر', true);
-    return;
-  }
+  if (!personName) { showToast('أدخل اسم الشخص', true); return; }
+  if (isNaN(amount) || amount <= 0) { showToast('أدخل مبلغ صحيحة', true); return; }
 
   let person = appState.persons.find(p => p.name.trim() === personName);
   if (!person) {
-    person = {
-      id: 'p-' + Date.now(),
-      name: personName,
-      categoryId: categoryId || ''
-    };
+    person = { id: 'p-' + Date.now(), name: personName, categoryId: categoryId || '' };
     appState.persons.push(person);
   } else if (categoryId && !person.categoryId) {
     person.categoryId = categoryId;
@@ -616,7 +646,7 @@ function handleAddTransaction(e) {
     direction,
     amount,
     currency,
-    details: details || 'بدون تفاصيل إضافية',
+    details: details || 'بدون تفاصيل',
     date
   });
 
@@ -624,12 +654,11 @@ function handleAddTransaction(e) {
   document.getElementById('tx-person').value = '';
   document.getElementById('tx-amount').value = '';
   document.getElementById('tx-details').value = '';
-  document.getElementById('tx-date').value = todayISO();
 
   updateGrandTotals();
   populateCategoryDropdowns();
-  renderPersonBoxes();
-  showToast(`تم حفظ الحركة بنجاح للصندوق "${person.name}"`);
+  renderAccountsList();
+  showToast(`تم تسجيل الحركة بنجاح`);
 }
 
 function handleAddTransactionInsideBox(e) {
@@ -644,10 +673,7 @@ function handleAddTransactionInsideBox(e) {
   const details = document.getElementById('box-add-details').value.trim();
   const date = document.getElementById('box-add-date').value || todayISO();
 
-  if (isNaN(amount) || amount <= 0) {
-    showToast('يرجى إدخال مبلغ صحيح أكبر من الصفر', true);
-    return;
-  }
+  if (isNaN(amount) || amount <= 0) { showToast('أدخل مبلغ صحيح', true); return; }
 
   appState.transactions.unshift({
     id: 'tx-' + Date.now(),
@@ -655,19 +681,18 @@ function handleAddTransactionInsideBox(e) {
     direction,
     amount,
     currency,
-    details: details || 'بدون تفاصيل إضافية',
+    details: details || 'بدون تفاصيل',
     date
   });
 
   saveState();
   document.getElementById('box-add-amount').value = '';
   document.getElementById('box-add-details').value = '';
-  document.getElementById('box-add-date').value = todayISO();
 
   updateGrandTotals();
-  renderPersonBoxes();
+  renderAccountsList();
   renderPersonBoxScreenContent(person.id);
-  showToast(`تم إضافة الحركة بنجاح`);
+  showToast('تمت إضافة الحركة للصندوق');
 }
 
 function renderPersonBoxScreenContent(personId) {
@@ -688,17 +713,16 @@ function renderPersonBoxScreenContent(personId) {
 
   if (usdAmountEl) {
     usdAmountEl.textContent = formatCurrency(netUSD, 'USD');
-    usdAmountEl.className = 'text-xl sm:text-2xl font-black tabular-nums ' + (netUSD > 0 ? 'text-[#15803d] dark:text-emerald-400' : netUSD < 0 ? 'text-[#b91c1c] dark:text-rose-400' : 'text-slate-900 dark:text-white');
+    usdAmountEl.className = 'text-lg font-black tabular-nums ' + (netUSD > 0 ? 'text-[#15803d] dark:text-emerald-400' : netUSD < 0 ? 'text-[#b91c1c] dark:text-rose-400' : 'text-slate-900 dark:text-white');
   }
-  if (usdStatusEl) usdStatusEl.textContent = netUSD === 0 ? 'متعادل' : netUSD > 0 ? 'لنا (مدين)' : 'علينا (دائن)';
+  if (usdStatusEl) usdStatusEl.textContent = netUSD === 0 ? 'متعادل' : netUSD > 0 ? 'له (مدين)' : 'عليه (دائن)';
 
   if (sypAmountEl) {
     sypAmountEl.textContent = formatCurrency(netSYP, 'SYP');
-    sypAmountEl.className = 'text-xl sm:text-2xl font-black tabular-nums ' + (netSYP > 0 ? 'text-[#15803d] dark:text-emerald-400' : netSYP < 0 ? 'text-[#b91c1c] dark:text-rose-400' : 'text-slate-900 dark:text-white');
+    sypAmountEl.className = 'text-lg font-black tabular-nums ' + (netSYP > 0 ? 'text-[#15803d] dark:text-emerald-400' : netSYP < 0 ? 'text-[#b91c1c] dark:text-rose-400' : 'text-slate-900 dark:text-white');
   }
-  if (sypStatusEl) sypStatusEl.textContent = netSYP === 0 ? 'متعادل' : netSYP > 0 ? 'لنا (مدين)' : 'علينا (دائن)';
+  if (sypStatusEl) sypStatusEl.textContent = netSYP === 0 ? 'متعادل' : netSYP > 0 ? 'له (مدين)' : 'عليه (دائن)';
 
-  // Chronological transactions list with RUNNING CUMULATIVE BALANCES
   const txsWithRunning = getPersonTransactionsWithRunningBalance(personId);
   const searchVal = (document.getElementById('box-tx-search')?.value || '').trim().toLowerCase();
 
@@ -711,37 +735,29 @@ function renderPersonBoxScreenContent(personId) {
   if (!list) return;
 
   if (filteredTxs.length === 0) {
-    list.innerHTML = `<div class="text-center py-10 text-xs font-bold text-slate-400 bg-white dark:bg-[#111827] rounded-2xl border border-slate-200 dark:border-slate-800">لا توجد حركات مسجلة بعد في هذا الحساب</div>`;
+    list.innerHTML = `<div class="text-center py-8 text-xs font-bold text-slate-400 bg-white dark:bg-[#111827] rounded-xl border">لا توجد حركات مسجلة بعد</div>`;
   } else {
     list.innerHTML = filteredTxs.map(tx => {
       const runningVal = tx.currency === 'USD' ? tx.runningUSD : tx.runningSYP;
-      const runningStatus = runningVal === 0 ? 'متعادل' : runningVal > 0 ? 'لنا' : 'علينا';
+      const runningStatus = runningVal === 0 ? 'متعادل' : runningVal > 0 ? 'له' : 'عليه';
 
       return `
-        <div class="bg-white dark:bg-[#111827] rounded-2xl border border-slate-200 dark:border-slate-800 p-3.5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="bg-white dark:bg-[#111827] rounded-xl border border-slate-200 dark:border-slate-800 p-3 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div class="space-y-1 min-w-0">
             <div class="flex items-center gap-2">
-              <span class="px-2 py-0.5 rounded-md text-[10px] font-black ${tx.direction === 'لنا' ? 'bg-emerald-50 dark:bg-emerald-950 text-[#15803d] dark:text-emerald-400' : 'bg-rose-50 dark:bg-rose-950 text-[#b91c1c] dark:text-rose-400'}">${tx.direction}</span>
-              <span class="text-sm font-black tabular-nums text-slate-900 dark:text-white">${formatCurrency(tx.amount, tx.currency)}</span>
+              <span class="px-2 py-0.5 rounded text-[10px] font-black ${tx.direction === 'لنا' ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-800'}">${tx.direction}</span>
+              <span class="text-xs font-black tabular-nums">${formatCurrency(tx.amount, tx.currency)}</span>
               <span class="text-[10px] font-bold text-slate-400">(${tx.date})</span>
             </div>
             <p class="text-xs font-bold text-slate-600 dark:text-slate-300 truncate">${escapeHTML(tx.details)}</p>
-
-            <div class="pt-1 flex items-center gap-2 text-[11px] font-extrabold text-slate-500 dark:text-slate-400">
-              <span>الرصيد التراكمي بعد الحركة:</span>
-              <span class="tabular-nums ${runningVal > 0 ? 'text-[#15803d] dark:text-emerald-400 font-black' : runningVal < 0 ? 'text-[#b91c1c] dark:text-rose-400 font-black' : 'font-bold'}">
-                ${formatCurrency(runningVal, tx.currency)} (${runningStatus})
-              </span>
+            <div class="text-[10px] font-extrabold text-slate-500">
+              الرصيد التراكمي: <b class="tabular-nums ${runningVal > 0 ? 'text-emerald-700' : runningVal < 0 ? 'text-rose-700' : ''}">${formatCurrency(runningVal, tx.currency)} (${runningStatus})</b>
             </div>
           </div>
 
-          <div class="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
-            <button type="button" onclick="openEditTxModal('${tx.id}')" title="تعديل" class="h-8.5 px-2.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-brand-50 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center gap-1 cursor-pointer">
-              <span>تعديل</span>
-            </button>
-            <button type="button" onclick="confirmDeleteTransaction('${tx.id}')" title="حذف" class="h-8.5 px-2.5 rounded-lg bg-rose-50 dark:bg-rose-950 hover:bg-rose-100 text-[#b91c1c] dark:text-rose-400 text-xs font-bold flex items-center gap-1 cursor-pointer">
-              <span>حذف</span>
-            </button>
+          <div class="flex items-center gap-1 shrink-0 self-end sm:self-center text-[10px]">
+            <button type="button" onclick="openEditTxModal('${tx.id}')" class="h-7 px-2 rounded bg-slate-100 dark:bg-slate-800 font-bold">تعديل</button>
+            <button type="button" onclick="confirmDeleteTransaction('${tx.id}')" class="h-7 px-2 rounded bg-rose-50 text-rose-700 font-bold">حذف</button>
           </div>
         </div>
       `;
@@ -749,7 +765,17 @@ function renderPersonBoxScreenContent(personId) {
   }
 
   const countEl = document.getElementById('box-tx-count');
-  if (countEl) countEl.textContent = `عدد الحركات: ${filteredTxs.length}`;
+  if (countEl) countEl.textContent = `(${filteredTxs.length} حركة)`;
+}
+
+function changePersonCategory(catId) {
+  const person = appState.persons.find(p => p.id === activePersonId);
+  if (!person) return;
+  person.categoryId = catId;
+  saveState();
+  populateCategoryDropdowns();
+  renderAccountsList();
+  showToast('تم تحديث تصنيف الشخص');
 }
 
 function deleteCurrentPersonBox() {
@@ -757,35 +783,31 @@ function deleteCurrentPersonBox() {
   const person = appState.persons.find(p => p.id === activePersonId);
   if (!person) return;
 
-  if (confirm(`هل أنت ألكيد من حذف صندوق "${person.name}" وكافة الحركات المسجلة بداخله؟`)) {
+  if (confirm(`هل أنت ألكيد من حذف صندوق "${person.name}" وكافة حركاته المسجلة؟`)) {
     appState.persons = appState.persons.filter(p => p.id !== activePersonId);
     appState.transactions = appState.transactions.filter(t => t.personId !== activePersonId);
     saveState();
     updateGrandTotals();
     populateCategoryDropdowns();
-    renderPersonBoxes();
+    renderAccountsList();
     closePersonBoxScreen();
-    showToast(`تم حذف صندوق "${person.name}" بالكامل`);
+    showToast(`تم حذف الصندوق بالكامل`);
   }
 }
 
 // ==========================================
-// 6. LOGO & INVOICE PREVIEW MANAGEMENT
+// 7. LOGO, PREVIEW & SETTINGS
 // ==========================================
 function handleLogoUpload(event) {
   const file = event.target.files && event.target.files[0];
   if (!file) return;
-  if (!file.type.startsWith('image/')) {
-    showToast('يرجى اختيار ملف صورة صالح', true);
-    return;
-  }
 
   const reader = new FileReader();
   reader.onload = function(e) {
     const img = new Image();
     img.onload = function() {
       const canvas = document.createElement('canvas');
-      const maxDim = 320;
+      const maxDim = 300;
       let width = img.width;
       let height = img.height;
       if (width > height) {
@@ -803,12 +825,11 @@ function handleLogoUpload(event) {
       canvas.height = height;
       const ctx = canvas.getContext('2d');
       ctx.drawImage(img, 0, 0, width, height);
-      const compressedBase64 = canvas.toDataURL('image/png', 0.85);
 
-      appState.settings.companyLogo = compressedBase64;
+      appState.settings.companyLogo = canvas.toDataURL('image/png', 0.85);
       saveState();
       updateLiveInvoicePreview();
-      showToast('تم رفع شعار الشركة بنجاح');
+      showToast('تم رفع صورة الشعار بنجاح');
     };
     img.src = e.target.result;
   };
@@ -822,25 +843,11 @@ function deleteCompanyLogo() {
   showToast('تم حذف الشعار');
 }
 
-function updateLogoSize(val) {
-  appState.settings.logoSize = val;
-  saveState();
-  updateLiveInvoicePreview();
-}
-
-function updateLogoPosition(val) {
-  appState.settings.logoPosition = val;
-  saveState();
-  updateLiveInvoicePreview();
-}
-
 function updateLiveInvoicePreview() {
   const name = (document.getElementById('set-companyName')?.value || appState.settings.companyName || '').trim() || 'اسم الشركة / المتجر';
   const phone = (document.getElementById('set-companyPhone')?.value || appState.settings.companyPhone || '').trim() || '+963 9XX XXX XXX';
   const footer = (document.getElementById('set-companyFooter')?.value || appState.settings.companyFooter || '').trim() || 'ملاحظة أسفل الفاتورة';
   const logo = appState.settings.companyLogo || '';
-  const logoSize = appState.settings.logoSize || 'md';
-  const logoPos = appState.settings.logoPosition || 'side';
 
   const deleteBtn = document.getElementById('delete-logo-btn');
   if (deleteBtn) {
@@ -848,45 +855,30 @@ function updateLiveInvoicePreview() {
     else deleteBtn.classList.add('hidden');
   }
 
-  let logoHeight = 'h-12';
-  if (logoSize === 'sm') logoHeight = 'h-8';
-  if (logoSize === 'lg') logoHeight = 'h-16';
-
   const previewBox = document.getElementById('live-preview-box');
   if (!previewBox) return;
 
-  if (logo && logoPos === 'center') {
-    previewBox.innerHTML = `
-      <div class="text-center space-y-1">
-        <img src="${logo}" class="${logoHeight} mx-auto object-contain mb-1" />
-        <div class="text-base font-black text-slate-900 dark:text-white">${escapeHTML(name)}</div>
-        <div class="text-xs font-bold text-slate-600 dark:text-slate-300" dir="ltr">${escapeHTML(phone)}</div>
-        <div class="text-[11px] text-slate-500 dark:text-slate-400">${escapeHTML(footer)}</div>
-      </div>
-    `;
-  } else if (logo) {
+  if (logo) {
     previewBox.innerHTML = `
       <div class="flex items-center justify-between gap-3">
-        <div class="flex items-center gap-3">
-          <img src="${logo}" class="${logoHeight} object-contain rounded-lg shrink-0" />
-          <div>
-            <div class="text-base font-black text-slate-900 dark:text-white">${escapeHTML(name)}</div>
-            <div class="text-xs font-bold text-slate-600 dark:text-slate-300" dir="ltr">${escapeHTML(phone)}</div>
-            <div class="text-[11px] text-slate-500 dark:text-slate-400">${escapeHTML(footer)}</div>
+        <div class="flex items-center gap-2">
+          <img src="${logo}" class="h-10 object-contain rounded" />
+          <div class="text-right">
+            <div class="font-black text-xs text-slate-900 dark:text-white">${escapeHTML(name)}</div>
+            <div class="text-[10px] text-slate-500" dir="ltr">${escapeHTML(phone)}</div>
           </div>
         </div>
-        <span class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-extrabold text-slate-700 dark:text-slate-300 shrink-0">كشف حساب</span>
+        <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-800">كشف حساب</span>
       </div>
     `;
   } else {
     previewBox.innerHTML = `
-      <div class="flex items-center justify-between gap-3 text-center sm:text-right">
+      <div class="flex items-center justify-between text-right">
         <div>
-          <div class="text-base font-black text-slate-900 dark:text-white">${escapeHTML(name)}</div>
-          <div class="text-xs font-bold text-slate-600 dark:text-slate-300" dir="ltr">${escapeHTML(phone)}</div>
-          <div class="text-[11px] text-slate-500 dark:text-slate-400">${escapeHTML(footer)}</div>
+          <div class="font-black text-xs text-slate-900 dark:text-white">${escapeHTML(name)}</div>
+          <div class="text-[10px] text-slate-500" dir="ltr">${escapeHTML(phone)}</div>
         </div>
-        <span class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-extrabold text-slate-700 dark:text-slate-300 shrink-0">كشف حساب</span>
+        <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-800">كشف حساب</span>
       </div>
     `;
   }
@@ -907,36 +899,24 @@ function saveProgramSettings() {
   if (footerEl) appState.settings.companyFooter = footerEl.value.trim();
 
   saveState();
-  updateLocalCurrencyLabels();
   updateGrandTotals();
-  renderPersonBoxes();
+  renderAccountsList();
   closeSettingsScreen();
-  showToast('تم حفظ كافة إعدادات البرنامج بنجاح');
+  showToast('تم حفظ كافة الإعدادات بنجاح');
 }
 
-// ==========================================
-// 7. CATEGORY MANAGEMENT IN SETTINGS
-// ==========================================
 function renderCategoryManagementUI() {
   const container = document.getElementById('settings-categories-list');
   if (!container) return;
 
-  if (appState.categories.length === 0) {
-    container.innerHTML = `<div class="text-xs text-slate-400 text-center py-4">لا توجد تصنيفات معرفة بعد</div>`;
-    return;
-  }
-
   container.innerHTML = appState.categories.map(cat => {
     const memberCount = appState.persons.filter(p => p.categoryId === cat.id).length;
     return `
-      <div class="p-3 bg-slate-50 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
-        <div>
-          <span class="font-black text-slate-900 dark:text-white text-xs sm:text-sm">${escapeHTML(cat.name)}</span>
-          <span class="text-[11px] font-bold text-slate-500 dark:text-slate-400 block mt-0.5">(${memberCount} شخص)</span>
-        </div>
-        <div class="flex items-center gap-1.5 shrink-0">
-          <button type="button" onclick="openCategoryModal('${cat.id}')" class="h-8 px-2.5 rounded-lg bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold border border-slate-300 dark:border-slate-700 cursor-pointer">تعديل الاسم</button>
-          <button type="button" onclick="confirmDeleteCategory('${cat.id}')" class="h-8 px-2.5 rounded-lg bg-rose-50 text-[#b91c1c] text-xs font-bold cursor-pointer">حذف</button>
+      <div class="p-2.5 bg-slate-50 dark:bg-slate-900 rounded-lg border flex items-center justify-between gap-2">
+        <span class="font-black text-xs">${escapeHTML(cat.name)} (${memberCount} حساب)</span>
+        <div class="flex items-center gap-1 text-[10px]">
+          <button type="button" onclick="openCategoryModal('${cat.id}')" class="h-7 px-2 rounded bg-white dark:bg-slate-800 font-bold border">تعديل</button>
+          <button type="button" onclick="confirmDeleteCategory('${cat.id}')" class="h-7 px-2 rounded bg-rose-50 text-rose-700 font-bold">حذف</button>
         </div>
       </div>
     `;
@@ -963,22 +943,16 @@ function openCategoryModal(catId = null) {
 
   modal.classList.remove('hidden');
   modal.classList.add('flex');
-  setTimeout(() => input.focus(), 100);
 }
 
 function closeCategoryModal() {
-  const modal = document.getElementById('categoryModal');
-  modal.classList.add('hidden');
-  modal.classList.remove('flex');
+  document.getElementById('categoryModal')?.classList.add('hidden');
 }
 
 function saveCategoryModal() {
   const id = document.getElementById('cat-modal-id').value;
   const name = document.getElementById('cat-modal-input').value.trim();
-  if (!name) {
-    showToast('يرجى كتابة اسم التصنيف', true);
-    return;
-  }
+  if (!name) return;
 
   if (id) {
     const cat = appState.categories.find(c => c.id === id);
@@ -991,130 +965,86 @@ function saveCategoryModal() {
   populateCategoryDropdowns();
   renderCategoryManagementUI();
   closeCategoryModal();
-  showToast('تم حفظ التصنيف بنجاح');
+  showToast('تم حفظ التصنيف');
 }
 
 function confirmDeleteCategory(catId) {
   const cat = appState.categories.find(c => c.id === catId);
   if (!cat) return;
 
-  if (confirm(`هل أنت ألكيد من حذف تصنيف "${cat.name}"؟ سيتم تحويل جميع الأشخاص في هذا التصنيف إلى "بدون تصنيف".`)) {
+  if (confirm(`حذف تصنيف "${cat.name}"؟`)) {
     appState.categories = appState.categories.filter(c => c.id !== catId);
-    appState.persons.forEach(p => {
-      if (p.categoryId === catId) p.categoryId = '';
-    });
+    appState.persons.forEach(p => { if (p.categoryId === catId) p.categoryId = ''; });
     saveState();
     populateCategoryDropdowns();
     renderCategoryManagementUI();
-    renderPersonBoxes();
-    showToast(`تم حذف تصنيف "${cat.name}"`);
+    renderAccountsList();
+    showToast('تم حذف التصنيف');
   }
 }
 
 // ==========================================
-// 8. PRINT & STATEMENT GENERATION WITH LOGO
+// 8. PRINT & STATEMENT PDF ENGINE
 // ==========================================
 function buildPersonStatementHTML(personId) {
   const person = appState.persons.find(p => p.id === personId);
   if (!person) return '';
 
   const logo = appState.settings.companyLogo || '';
-  const logoSize = appState.settings.logoSize || 'md';
-  const logoPos = appState.settings.logoPosition || 'side';
   const companyName = appState.settings.companyName || 'دفتر محترف سوريا';
   const companyPhone = appState.settings.companyPhone || '';
   const companyFooter = appState.settings.companyFooter || '';
 
-  let logoHeight = '50px';
-  if (logoSize === 'sm') logoHeight = '35px';
-  if (logoSize === 'lg') logoHeight = '70px';
-
   const { netUSD, netSYP } = getPersonNetBalances(personId);
   const txsWithRunning = getPersonTransactionsWithRunningBalance(personId);
 
-  let headerHTML = '';
-  if (logo && logoPos === 'center') {
-    headerHTML = `
-      <div style="text-align: center; margin-bottom: 12px; border-bottom: 2px solid #0f172a; padding-bottom: 8px;">
-        <img src="${logo}" style="max-height: ${logoHeight}; margin: 0 auto 6px auto; display: block;" />
-        <h1 style="font-size: 18px; font-weight: 900; margin: 0; color: #0f172a;">${escapeHTML(companyName)}</h1>
-        ${companyPhone ? `<p style="font-size: 12px; margin: 2px 0; color: #475569;" dir="ltr">${escapeHTML(companyPhone)}</p>` : ''}
-      </div>
-    `;
-  } else if (logo) {
-    headerHTML = `
-      <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; border-bottom: 2px solid #0f172a; padding-bottom: 8px;">
-        <div style="display: flex; align-items: center; gap: 12px;">
-          <img src="${logo}" style="max-height: ${logoHeight}; border-radius: 6px;" />
-          <div>
-            <h1 style="font-size: 18px; font-weight: 900; margin: 0; color: #0f172a;">${escapeHTML(companyName)}</h1>
-            ${companyPhone ? `<p style="font-size: 12px; margin: 2px 0; color: #475569;" dir="ltr">${escapeHTML(companyPhone)}</p>` : ''}
-          </div>
-        </div>
-        <div style="text-align: left;">
-          <span style="font-size: 12px; font-weight: 800; background: #f1f5f9; padding: 4px 8px; border-radius: 6px; color: #0f172a;">كشف حساب مالـي</span>
-        </div>
-      </div>
-    `;
-  } else {
-    headerHTML = `
-      <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; border-bottom: 2px solid #0f172a; padding-bottom: 8px;">
+  const headerHTML = `
+    <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid #0f172a; padding-bottom: 8px; margin-bottom: 12px;">
+      <div style="display: flex; align-items: center; gap: 10px;">
+        ${logo ? `<img src="${logo}" style="max-height: 45px; border-radius: 6px;" />` : ''}
         <div>
-          <h1 style="font-size: 18px; font-weight: 900; margin: 0; color: #0f172a;">${escapeHTML(companyName)}</h1>
-          ${companyPhone ? `<p style="font-size: 12px; margin: 2px 0; color: #475569;" dir="ltr">${escapeHTML(companyPhone)}</p>` : ''}
-        </div>
-        <div style="text-align: left;">
-          <span style="font-size: 12px; font-weight: 800; background: #f1f5f9; padding: 4px 8px; border-radius: 6px; color: #0f172a;">كشف حساب مالـي</span>
+          <h1 style="font-size: 16px; font-weight: 900; margin: 0;">${escapeHTML(companyName)}</h1>
+          ${companyPhone ? `<p style="font-size: 11px; margin: 2px 0; color: #475569;" dir="ltr">${escapeHTML(companyPhone)}</p>` : ''}
         </div>
       </div>
-    `;
-  }
+      <div style="font-size: 12px; font-weight: 800; background: #f1f5f9; padding: 4px 8px; border-radius: 6px;">كشف حساب تفصيلي</div>
+    </div>
+  `;
 
-  const tableRows = txsWithRunning.map(tx => {
+  const rows = txsWithRunning.map(tx => {
     const runningVal = tx.currency === 'USD' ? tx.runningUSD : tx.runningSYP;
-    const runningStatus = runningVal === 0 ? 'متعادل' : runningVal > 0 ? 'لنا' : 'علينا';
+    const runningStatus = runningVal === 0 ? 'متعادل' : runningVal > 0 ? 'له' : 'عليه';
 
     return `
       <tr style="border-bottom: 1px solid #e2e8f0; font-size: 11px;">
-        <td style="padding: 6px; text-align: center; font-weight: 800;">${tx.date}</td>
-        <td style="padding: 6px; font-weight: 800; color: ${tx.direction === 'لنا' ? '#047857' : '#b91c1c'};">${tx.direction}</td>
-        <td style="padding: 6px; font-weight: 900; direction: ltr; text-align: right;">${formatCurrency(tx.amount, tx.currency)}</td>
-        <td style="padding: 6px; font-weight: 600; color: #334155;">${escapeHTML(tx.details)}</td>
-        <td style="padding: 6px; font-weight: 900; direction: ltr; text-align: right; color: ${runningVal > 0 ? '#047857' : runningVal < 0 ? '#b91c1c' : '#0f172a'};">
-          ${formatCurrency(runningVal, tx.currency)} (${runningStatus})
-        </td>
+        <td style="padding: 5px; text-align: center;">${tx.date}</td>
+        <td style="padding: 5px; font-weight: 800; color: ${tx.direction === 'لنا' ? '#047857' : '#b91c1c'};">${tx.direction}</td>
+        <td style="padding: 5px; font-weight: 900; direction: ltr; text-align: right;">${formatCurrency(tx.amount, tx.currency)}</td>
+        <td style="padding: 5px;">${escapeHTML(tx.details)}</td>
+        <td style="padding: 5px; font-weight: 900; direction: ltr; text-align: right;">${formatCurrency(runningVal, tx.currency)} (${runningStatus})</td>
       </tr>
     `;
   }).join('');
 
   return `
-    <div style="font-family: 'Cairo', sans-serif; direction: rtl; padding: 15px; color: #0f172a; max-width: 800px; margin: 0 auto; background: #fff;">
+    <div style="font-family: 'Cairo', sans-serif; direction: rtl; padding: 12px; color: #0f172a; max-width: 800px; margin: 0 auto; background: #fff;">
       ${headerHTML}
-
-      <div style="margin-bottom: 12px; background: #f8fafc; padding: 10px; border-radius: 8px; border: 1px solid #e2e8f0;">
-        <h2 style="font-size: 15px; font-weight: 900; margin: 0 0 4px 0;">العميل / الحساب: ${escapeHTML(person.name)}</h2>
-        <div style="display: flex; gap: 20px; font-size: 12px; font-weight: 800; margin-top: 6px;">
-          <span>صافي الدولار: <b style="color: ${netUSD > 0 ? '#047857' : netUSD < 0 ? '#b91c1c' : '#0f172a'};">${formatCurrency(netUSD, 'USD')} (${netUSD === 0 ? 'متعادل' : netUSD > 0 ? 'لنا' : 'علينا'})</b></span>
-          <span>صافي المحلي: <b style="color: ${netSYP > 0 ? '#047857' : netSYP < 0 ? '#b91c1c' : '#0f172a'};">${formatCurrency(netSYP, 'SYP')} (${netSYP === 0 ? 'متعادل' : netSYP > 0 ? 'لنا' : 'علينا'})</b></span>
-        </div>
+      <div style="margin-bottom: 10px; background: #f8fafc; padding: 8px; border-radius: 6px; font-size: 12px; font-weight: 800;">
+        الاسم: ${escapeHTML(person.name)} | صافي الدولار: ${formatCurrency(netUSD, 'USD')} | صافي المحلي: ${formatCurrency(netSYP, 'SYP')}
       </div>
-
-      <table style="width: 100%; border-collapse: collapse; margin-bottom: 15px;">
+      <table style="width: 100%; border-collapse: collapse; margin-bottom: 12px;">
         <thead>
-          <tr style="background: #0f172a; color: #fff; font-size: 11px; font-weight: 900;">
-            <th style="padding: 6px; text-align: center;">التاريخ</th>
-            <th style="padding: 6px; text-align: right;">النوع</th>
-            <th style="padding: 6px; text-align: right;">المبلغ والعملة</th>
-            <th style="padding: 6px; text-align: right;">التفاصيل والمادة</th>
-            <th style="padding: 6px; text-align: right;">الرصيد التراكمي</th>
+          <tr style="background: #0f172a; color: #fff; font-size: 11px;">
+            <th style="padding: 5px;">التاريخ</th>
+            <th style="padding: 5px;">النوع</th>
+            <th style="padding: 5px;">المبلغ</th>
+            <th style="padding: 5px;">التفاصيل</th>
+            <th style="padding: 5px;">الرصيد التراكمي</th>
           </tr>
         </thead>
-        <tbody>
-          ${tableRows || '<tr><td colspan="5" style="text-align: center; padding: 15px;">لا توجد حركات</td></tr>'}
-        </tbody>
+        <tbody>${rows || '<tr><td colspan="5" style="text-align: center; padding: 10px;">لا توجد حركات</td></tr>'}</tbody>
       </table>
-
-      ${companyFooter ? `<div style="text-align: center; font-size: 11px; font-weight: 700; color: #64748b; border-top: 1px solid #e2e8f0; padding-top: 8px;">${escapeHTML(companyFooter)}</div>` : ''}
+      ${companyFooter ? `<div style="text-align: center; font-size: 10px; color: #64748b; border-top: 1px solid #e2e8f0; padding-top: 6px;">${escapeHTML(companyFooter)}</div>` : ''}
     </div>
   `;
 }
@@ -1129,10 +1059,8 @@ function openPrintPersonStatement(personId) {
   } else {
     const win = window.open('', '_blank');
     if (win) {
-      win.document.write(`<html><head><title>كشف حساب ${escapeHTML(name)}</title><style>@media print { body { padding: 0; } }</style></head><body>${htmlDoc}<script>window.onload=function(){window.print();}</script></body></html>`);
+      win.document.write(`<html><head><title>كشف حساب ${escapeHTML(name)}</title></head><body>${htmlDoc}<script>window.onload=function(){window.print();}</script></body></html>`);
       win.document.close();
-    } else {
-      showToast('يرجى السماح بالنوافذ المنبثقة للطباعة', true);
     }
   }
 }
@@ -1147,6 +1075,25 @@ function sharePersonStatement(personId) {
   } else {
     openPrintPersonStatement(personId);
   }
+}
+
+function exportFullSummaryPDF() {
+  let html = `<div style="font-family:'Cairo',sans-serif; direction:rtl; padding:15px;"><h2 style="text-align:center;">كشف إجمالي بكل الحسابات — دفتر محترف سوريا</h2><hr/><table style="width:100%; border-collapse:collapse; font-size:12px;"><thead><tr style="background:#0f172a; color:#fff;"><th style="padding:6px;">اسم الحساب</th><th style="padding:6px;">التصنيف</th><th style="padding:6px;">رصيد الدولار</th><th style="padding:6px;">رصيد المحلي</th></tr></thead><tbody>`;
+
+  appState.persons.forEach(p => {
+    const { netUSD, netSYP } = getPersonNetBalances(p.id);
+    const cat = appState.categories.find(c => c.id === p.categoryId);
+    html += `<tr style="border-bottom:1px solid #e2e8f0;"><td style="padding:6px; font-weight:800;">${escapeHTML(p.name)}</td><td style="padding:6px;">${escapeHTML(cat ? cat.name : 'عام')}</td><td style="padding:6px;" dir="ltr">${formatCurrency(netUSD, 'USD')}</td><td style="padding:6px;" dir="ltr">${formatCurrency(netSYP, 'SYP')}</td></tr>`;
+  });
+
+  html += `</tbody></table></div>`;
+
+  if (window.AndroidNative && typeof AndroidNative.printHtml === 'function') {
+    AndroidNative.printHtml(html, 'تقرير_إجمالي_الحسابات', 'a4');
+  } else {
+    openPrintPersonStatement(appState.persons[0]?.id || '');
+  }
+  closeReportsModal();
 }
 
 // EDIT TRANSACTION MODAL
@@ -1167,9 +1114,7 @@ function openEditTxModal(txId) {
 }
 
 function closeEditTxModal() {
-  const modal = document.getElementById('editTxModal');
-  modal.classList.add('hidden');
-  modal.classList.remove('flex');
+  document.getElementById('editTxModal')?.classList.add('hidden');
 }
 
 function saveEditedTransaction(e) {
@@ -1186,21 +1131,18 @@ function saveEditedTransaction(e) {
   const details = document.getElementById('edit-tx-details').value.trim();
   const date = document.getElementById('edit-tx-date').value || todayISO();
 
-  if (isNaN(amount) || amount <= 0) {
-    showToast('يرجى إدخال مبلغ صحيح أكبر من الصفر', true);
-    return;
-  }
+  if (isNaN(amount) || amount <= 0) { showToast('أدخل مبلغ صحيح', true); return; }
 
   tx.direction = direction;
   tx.amount = amount;
   tx.currency = currency;
-  tx.details = details || 'بدون تفاصيل إضافية';
+  tx.details = details || 'بدون تفاصيل';
   tx.date = date;
 
   saveState();
   closeEditTxModal();
   updateGrandTotals();
-  renderPersonBoxes();
+  renderAccountsList();
   if (activePersonId) renderPersonBoxScreenContent(activePersonId);
   showToast('تم تعديل الحركة بنجاح');
 }
@@ -1208,30 +1150,13 @@ function saveEditedTransaction(e) {
 function confirmDeleteTransaction(txId) {
   if (window.PA_LIC_GATE && !window.PA_LIC_GATE.canMutate()) { window.PA_LIC_GATE.onBlocked(); return; }
 
-  if (confirm('هل أنت ألكيد من حذف هذه الحركة المالية؟')) {
+  if (confirm('هل أنت ألكيد من حذف هذه الحركة؟')) {
     appState.transactions = appState.transactions.filter(t => t.id !== txId);
     saveState();
     updateGrandTotals();
-    renderPersonBoxes();
+    renderAccountsList();
     if (activePersonId) renderPersonBoxScreenContent(activePersonId);
-    showToast('تم حذف الحركة بنجاح');
-  }
-}
-
-function confirmDeletePerson(personId) {
-  if (window.PA_LIC_GATE && !window.PA_LIC_GATE.canMutate()) { window.PA_LIC_GATE.onBlocked(); return; }
-  const person = appState.persons.find(p => p.id === personId);
-  if (!person) return;
-
-  if (confirm(`هل أنت ألكيد من حذف حساب "${person.name}" وكافة حركاته المالية المسجلة؟`)) {
-    appState.persons = appState.persons.filter(p => p.id !== personId);
-    appState.transactions = appState.transactions.filter(t => t.personId !== personId);
-    saveState();
-    updateGrandTotals();
-    populateCategoryDropdowns();
-    renderPersonBoxes();
-    if (activePersonId === personId) closePersonBoxScreen();
-    showToast(`تم حذف حساب "${person.name}" بالكامل`);
+    showToast('تم حذف الحركة');
   }
 }
 
@@ -1248,36 +1173,16 @@ function openCalculator(targetInputId) {
 }
 
 function closeCalculator() {
-  const modal = document.getElementById('calculatorModal');
-  modal.classList.add('hidden');
-  modal.classList.remove('flex');
+  document.getElementById('calculatorModal')?.classList.add('hidden');
 }
 
-function calcAppend(val) {
-  calcCurrentExpr += val;
-  updateCalcDisplay();
-}
-
-function calcClear() {
-  calcCurrentExpr = '';
-  updateCalcDisplay();
-}
-
-function calcBackspace() {
-  calcCurrentExpr = calcCurrentExpr.slice(0, -1);
-  updateCalcDisplay();
-}
+function calcAppend(val) { calcCurrentExpr += val; updateCalcDisplay(); }
+function calcClear() { calcCurrentExpr = ''; updateCalcDisplay(); }
+function calcBackspace() { calcCurrentExpr = calcCurrentExpr.slice(0, -1); updateCalcDisplay(); }
 
 function updateCalcDisplay() {
-  const exprEl = document.getElementById('calc-display-expr');
   const valEl = document.getElementById('calc-display-val');
-  if (exprEl) exprEl.textContent = calcCurrentExpr;
-
-  if (!calcCurrentExpr) {
-    if (valEl) valEl.textContent = '0';
-    return;
-  }
-
+  if (!calcCurrentExpr) { if (valEl) valEl.textContent = '0'; return; }
   try {
     const sanitized = calcCurrentExpr.replace(/[^0-9+\-*/.]/g, '');
     const result = Function('"use strict"; return (' + sanitized + ')')();
@@ -1291,13 +1196,8 @@ function calcEvaluate() {
   try {
     const sanitized = calcCurrentExpr.replace(/[^0-9+\-*/.]/g, '');
     const result = Function('"use strict"; return (' + sanitized + ')')();
-    if (isFinite(result)) {
-      calcCurrentExpr = String(result);
-      updateCalcDisplay();
-    }
-  } catch {
-    showToast('تعبير حاسبة غير صالح', true);
-  }
+    if (isFinite(result)) { calcCurrentExpr = String(result); updateCalcDisplay(); }
+  } catch {}
 }
 
 function applyCalculatorResult() {
@@ -1308,20 +1208,59 @@ function applyCalculatorResult() {
       const inputEl = document.getElementById(calcTargetInputId);
       if (inputEl) inputEl.value = result;
       closeCalculator();
-      showToast('تم إدراج الناتج');
     }
-  } catch {
-    showToast('تعذر احتساب الناتج', true);
+  } catch {}
+}
+
+function populateCategoryDropdowns() {
+  const datalist = document.getElementById('persons-datalist');
+  if (datalist) {
+    datalist.innerHTML = appState.persons.map(p => `<option value="${escapeHTML(p.name)}">`).join('');
+  }
+
+  const txCat = document.getElementById('tx-category');
+  if (txCat) {
+    let html = `<option value="">بدون تصنيف</option>`;
+    appState.categories.forEach(c => {
+      html += `<option value="${c.id}">${escapeHTML(c.name)}</option>`;
+    });
+    txCat.innerHTML = html;
+  }
+
+  const mainFilter = document.getElementById('main-cat-filter');
+  if (mainFilter) {
+    let html = `<option value="ALL">كل التصنيفات</option><option value="NONE">بدون تصنيف</option>`;
+    appState.categories.forEach(c => {
+      html += `<option value="${c.id}">${escapeHTML(c.name)}</option>`;
+    });
+    mainFilter.innerHTML = html;
+    mainFilter.value = selectedCategoryId;
+  }
+
+  const boxScreenCat = document.getElementById('box-screen-category');
+  if (boxScreenCat) {
+    let html = `<option value="">بدون تصنيف</option>`;
+    appState.categories.forEach(c => {
+      html += `<option value="${c.id}">${escapeHTML(c.name)}</option>`;
+    });
+    boxScreenCat.innerHTML = html;
   }
 }
 
-// INITIALIZATION
+function syncCategoryForExistingPerson(name) {
+  const trimmed = name.trim();
+  const existing = appState.persons.find(p => p.name.trim() === trimmed);
+  const catSelect = document.getElementById('tx-category');
+  if (existing && catSelect) {
+    catSelect.value = existing.categoryId || '';
+  }
+}
+
 function refreshEntireUI() {
   initTheme();
-  updateLocalCurrencyLabels();
   updateGrandTotals();
   populateCategoryDropdowns();
-  renderPersonBoxes();
+  renderAccountsList();
   updateLiveInvoicePreview();
 }
 
