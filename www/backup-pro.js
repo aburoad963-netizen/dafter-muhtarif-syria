@@ -164,8 +164,9 @@
     if (typeof document === 'undefined') return; /* بيئة Node (اختبار): لا نربط الواجهة أو Google Drive */
 
     function pwValue() {
-        const el = document.getElementById('backup-password');
-        return el ? el.value : '';
+        const a = document.getElementById('backup-password');
+        const b = document.getElementById('exit-drive-password');
+        return (a && a.value) || (b && b.value) || '';
     }
 
     async function exportEncryptedBackupJSON() {
@@ -298,6 +299,10 @@
         }
         driveEmailBadge();
         if (driveEmail) { try { showToast('تم اختيار حساب Google بنجاح'); } catch (e) {} }
+        if (root.__exitDrivePending && driveEmail) {
+            root.__exitDrivePending = false;
+            backupToDriveFromExit();
+        }
     };
 
     function driveNeedsInternet() {
@@ -328,6 +333,35 @@
         }
     }
     root.backupToDrive = backupToDrive;
+
+    async function backupToDriveFromExit() {
+        if (!driveNeedsInternet()) return;
+        if (!driveEmail) {
+            root.__exitDrivePending = true;
+            pickGoogleAccountForDrive();
+            try { showToast('اختر حساب Google ثم تُرفع النسخة تلقائياً'); } catch (e) {}
+            return;
+        }
+        try {
+            if (!(root.AndroidNative && typeof AndroidNative.uploadToDrive === 'function')) {
+                showToast('رفع النسخة إلى Drive متاح داخل تطبيق أندرويد فقط', true);
+                return;
+            }
+            const dataToExport = typeof db !== 'undefined' ? db : {};
+            const password = pwValue();
+            const payload = password
+                ? JSON.stringify(await encryptData(dataToExport, password))
+                : JSON.stringify(dataToExport, null, 2);
+            const fname = password
+                ? `Daftar_Backup_${todayISO()}.json`
+                : `Daftar_Backup_plain_${todayISO()}.json`;
+            AndroidNative.uploadToDrive(driveEmail, fname, payload);
+            showToast(password ? 'جاري رفع نسخة مشفّرة إلى Google Drive...' : 'جاري رفع نسخة إلى Google Drive...');
+        } catch (e) {
+            try { showToast('تعذر رفع النسخة إلى Drive: ' + (e.message || ''), true); } catch (e2) {}
+        }
+    }
+    root.backupToDriveFromExit = backupToDriveFromExit;
 
     root.onAndroidDriveSyncSuccess = function onAndroidDriveSyncSuccess() {
         try { showToast('تم رفع النسخة الاحتياطية إلى Google Drive بنجاح'); } catch (e) {}

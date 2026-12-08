@@ -44,11 +44,46 @@
         try { showToast('تم فتح القفل بالبصمة ✔'); } catch (e) {}
     }
 
+    function enableFingerprintSetting() {
+        const s = getStore();
+        if (s) {
+            s.fingerprint = true;
+            s.biometricLock = true;
+            saveStore();
+        }
+        const gFp = document.getElementById('g-fp');
+        if (gFp) gFp.checked = true;
+        const bioToggle = document.getElementById('bio-toggle');
+        if (bioToggle) bioToggle.checked = true;
+    }
+
     window.onBiometricResult = function (ok, msg) {
         setTimeout(() => { window.__paBioInFlight = false; }, 1200);
-        if (ok) return unlock();
+        if (ok) {
+            if (window.__paBioRestorePending) {
+                window.__paBioRestorePending = false;
+                enableFingerprintSetting();
+                try { showToast('تم استعادة فتح البصمة ✔'); } catch (e) {}
+            }
+            return unlock();
+        }
+        window.__paBioRestorePending = false;
         const err = document.getElementById('pin-error-msg');
         if (err) err.textContent = msg ? ('لم يتم التحقق: ' + msg) : 'لم يتم التحقق من البصمة';
+    };
+
+    window.restoreFingerprintOnLock = function () {
+        const st = status();
+        if (st !== 'available') {
+            try {
+                showToast(st === 'not_enrolled'
+                    ? 'لا توجد بصمة مسجلة في الهاتف. أضفها من إعدادات الجهاز ثم اضغط استعادة البصمة.'
+                    : 'البصمة غير متاحة على هذا الجهاز. تأكد أنك داخل تطبيق أندرويد.', true);
+            } catch (e) {}
+            return;
+        }
+        window.__paBioRestorePending = true;
+        window.startBiometricUnlock();
     };
 
     window.startBiometricUnlock = function () {
@@ -67,6 +102,7 @@
     function decorateLockScreen() {
         const screen = document.getElementById('pin-lock-screen');
         if (!screen) return false;
+        const err = document.getElementById('pin-error-msg');
         let btn = document.getElementById('bio-unlock-btn');
         if (!btn) {
             btn = document.createElement('button');
@@ -75,18 +111,35 @@
             btn.className = 'pa-bio-btn';
             btn.innerHTML = '<span>☝️</span> فتح بالبصمة';
             btn.onclick = () => window.startBiometricUnlock();
-            const err = document.getElementById('pin-error-msg');
             if (err) err.insertAdjacentElement('afterend', btn);
         }
-        const bioOn = enabled() && status() === 'available';
-        btn.style.display = bioOn ? '' : 'none';
+        let restoreBtn = document.getElementById('bio-restore-btn');
+        if (!restoreBtn) {
+            restoreBtn = document.createElement('button');
+            restoreBtn.type = 'button';
+            restoreBtn.id = 'bio-restore-btn';
+            restoreBtn.className = 'pa-bio-btn';
+            restoreBtn.style.background = '#1F6F86';
+            restoreBtn.innerHTML = '<span>☝️</span> استعادة البصمة';
+            restoreBtn.onclick = () => window.restoreFingerprintOnLock();
+            if (btn && btn.parentNode) btn.insertAdjacentElement('afterend', restoreBtn);
+            else if (err) err.insertAdjacentElement('afterend', restoreBtn);
+        }
+        const st = status();
+        const available = st === 'available';
+        const bioOn = enabled() && available;
+        btn.classList.toggle('hidden', !available);
+        btn.style.display = available ? '' : 'none';
+        restoreBtn.classList.remove('hidden');
+        restoreBtn.style.display = '';
+        restoreBtn.innerHTML = '<span>☝️</span> ' + (bioOn ? 'لم يظهر زر البصمة؟ استعادة' : 'استعادة البصمة');
         const pinOn = hasPin();
         const pad = document.getElementById('pin-keypad');
         const dots = document.getElementById('pin-dots-container');
         if (pad) pad.style.display = pinOn ? '' : 'none';
         if (dots) dots.style.display = pinOn ? '' : 'none';
         const sub = document.getElementById('pin-lock-subtitle');
-        if (sub) sub.textContent = pinOn ? (bioOn ? 'استخدم البصمة أو أدخل رمز PIN' : 'أدخل رمز الحماية (PIN) لفتح التطبيق') : 'استخدم البصمة لفتح التطبيق';
+        if (sub) sub.textContent = pinOn ? (available ? 'استخدم البصمة أو أدخل رمز PIN' : 'أدخل رمز الحماية (PIN) لفتح التطبيق') : 'استخدم البصمة لفتح التطبيق';
         return bioOn;
     }
 
@@ -110,16 +163,6 @@
             renderSettingsCard();
         };
     }
-
-    let hiddenAt = null;
-    document.addEventListener('visibilitychange', () => {
-        if (document.hidden) { hiddenAt = Date.now(); return; }
-        if (hiddenAt && Date.now() - hiddenAt > 45000 && enabled() && !hasPin() && status() === 'available') {
-            window.isAppUnlockedThisSession = false;
-            if (typeof window.showPinLockScreen === 'function') window.showPinLockScreen();
-        }
-        hiddenAt = null;
-    });
 
     function renderSettingsCard() {
         const pinCard = document.getElementById('pa-pin-card');
@@ -146,7 +189,7 @@
             <div class="flex items-center justify-between gap-3">
                 <div class="flex-1">
                     <h3 class="font-black text-sm text-slate-900 dark:text-white mb-0.5">☝️ فتح التطبيق بالبصمة</h3>
-                    <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">يُطلب التحقق بالبصمة (أو قفل الشاشة) عند فتح التطبيق أو العودة بعد 45 ثانية. الحالة: <b class="text-[#0086B8] dark:text-sky-400">${txt}</b></p>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">يُطلب التحقق بالبصمة عند فتح التطبيق فقط، دون قفل تلقائي. إن اختفى الزر من شاشة القفل استخدم «استعادة البصمة». الحالة: <b class="text-[#0086B8] dark:text-sky-400">${txt}</b></p>
                 </div>
                 <label class="sky-switch"><input type="checkbox" id="bio-toggle" ${isChecked ? 'checked' : ''} ${st === 'available' || isChecked ? '' : 'disabled'}><span class="sky-slider"></span></label>
             </div>`;

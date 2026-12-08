@@ -770,7 +770,9 @@
           هل تريد الخروج من التطبيق؟<br>
           لا تنسَ أخذ نسخة احتياطية قبل الخروج.
         </div>
-        <button type="button" onclick="confirmExitWithBackup()" class="w-full h-11 dm-btn-soft text-sm cursor-pointer">أخذ نسخة احتياطية</button>
+        <button type="button" onclick="confirmExitWithBackup()" class="w-full h-11 dm-btn-soft text-sm cursor-pointer">أخذ نسخة احتياطية على الجهاز</button>
+        <input type="password" id="exit-drive-password" placeholder="كلمة سر النسخة المشفّرة (اختياري)" class="dm-field w-full h-10 font-bold text-sm" />
+        <button type="button" onclick="confirmExitBackupToDrive()" class="w-full h-11 dm-btn text-sm cursor-pointer">☁️ رفع نسخة احتياطي إلى Google Drive</button>
         <div class="grid grid-cols-2 gap-3">
           <button type="button" onclick="closeExitModal()" class="h-11 dm-btn-soft text-sm cursor-pointer">البقاء</button>
           <button type="button" onclick="confirmExitOnly()" class="h-11 dm-btn text-sm cursor-pointer">خروج</button>
@@ -1229,6 +1231,8 @@
     </div>
     <!-- رسالة الخطأ -->
     <div id="pin-error-msg" class="text-rose-400 text-sm font-bold mb-4 min-h-[20px]"></div>
+    <button type="button" id="bio-unlock-btn" class="pa-bio-btn hidden" onclick="if(window.startBiometricUnlock) startBiometricUnlock()"><span>☝️</span> فتح بالبصمة</button>
+    <button type="button" id="bio-restore-btn" class="pa-bio-btn" style="background:#1F6F86" onclick="if(window.restoreFingerprintOnLock) restoreFingerprintOnLock()"><span>☝️</span> استعادة البصمة</button>
     <!-- لوحة المفاتيح -->
     <div id="pin-keypad" class="grid grid-cols-3 gap-3 w-64" dir="ltr"></div>
   </div>

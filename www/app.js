@@ -22,6 +22,7 @@ const APP_IDENTITY = {
   mark: 'brand-mark.svg',
   markData: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="96" fill="#0F2740"/><rect x="118" y="108" width="276" height="296" rx="18" fill="#FFFDF8"/><rect x="118" y="108" width="28" height="296" rx="10" fill="#D7C49A"/><rect x="172" y="168" width="186" height="10" rx="5" fill="#0F2740" opacity="0.88"/><rect x="172" y="204" width="186" height="10" rx="5" fill="#0F2740" opacity="0.55"/><rect x="172" y="240" width="148" height="10" rx="5" fill="#1F6F86"/><rect x="172" y="276" width="186" height="10" rx="5" fill="#0F2740" opacity="0.35"/><rect x="172" y="328" width="92" height="12" rx="6" fill="#D7C49A"/></svg>')
 };
+const APP_VERSION = '1.0.1';
 let accountStatusFilter = 'ALL';
 let batchKashfMode = false;
 const batchSelected = new Set();
@@ -1796,6 +1797,14 @@ function closeExitModal() {
 function confirmExitWithBackup() {
   exportBackupJSON();
   showToast('خذ نسختك الآن. اضغط خروج بعد ذلك إن أردت المغادرة');
+}
+
+function confirmExitBackupToDrive() {
+  if (typeof window.backupToDriveFromExit === 'function') {
+    window.backupToDriveFromExit();
+  } else {
+    showToast('رفع درايف متاح داخل تطبيق أندرويد', true);
+  }
 }
 
 function confirmExitOnly() {
@@ -3764,6 +3773,31 @@ function openSubScreen(kind) {
       <!-- Standalone License / Activation Card (Outside Sections at Top) -->
       <div id="pa-lic-settings-host" class="w-full"></div>
 
+      <div class="dm-panel p-4 space-y-3 border-2 border-emerald-600/40">
+        <h3 class="dm-head text-sm mb-1">☁️ النسخ الاحتياطي — Google Drive</h3>
+        <p class="text-[11px] font-bold text-emerald-800 dark:text-emerald-300 leading-relaxed">هذا أهم قسم لحماية بياناتك. ارفع نسخة إلى حسابك على جوجل درايف قبل تغيير الجهاز أو حذف التطبيق.</p>
+        <div class="rounded-xl bg-emerald-100 dark:bg-emerald-950/50 p-3 flex items-center justify-between gap-2">
+          <div class="flex-1 min-w-0">
+            <div class="text-[11px] font-black text-emerald-900 dark:text-emerald-300">حساب جوجل درايف</div>
+            <input id="g-drive" dir="ltr" value="${escHtml(g.driveEmail)}" placeholder="اضغط لاختيار حساب Google" class="bg-transparent font-bold w-full focus:outline-none text-xs" />
+            <div id="drive-account-badge" dir="ltr" class="text-[11px] font-bold text-[#16324A] dark:text-sky-400 truncate">${escHtml(g.driveEmail || 'لم يتم اختيار حساب')}</div>
+          </div>
+          <button type="button" onclick="if(window.pickGoogleAccountForDrive) pickGoogleAccountForDrive()" class="px-2.5 h-9 rounded-lg bg-emerald-600 text-white text-[11px] font-black shrink-0 cursor-pointer">اختيار الحساب</button>
+        </div>
+        <input type="password" id="backup-password" placeholder="كلمة سر النسخة المشفّرة (مستحسنة للرفع)" class="dm-field w-full h-10 font-bold text-sm" />
+        <button type="button" onclick="if(window.backupToDriveFromExit) backupToDriveFromExit(); else if(window.backupToDrive) backupToDrive()" class="dm-btn w-full h-12 text-sm cursor-pointer">☁️ رفع نسخة احتياطي إلى Google Drive</button>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" onclick="if(window.restoreFromDrive) restoreFromDrive()" class="dm-btn-soft h-11 text-xs cursor-pointer">عرض / استعادة نسخ Drive</button>
+          <button type="button" onclick="openSubScreen('BACKUP')" class="dm-btn-soft h-11 text-xs cursor-pointer">المزيد: نسخ محلية</button>
+        </div>
+        <div id="drive-backups-list" class="space-y-1.5"></div>
+        <div class="flex items-center justify-between pt-1 text-xs font-bold"><span>مزامنة دورية على جوجل درايف</span><label class="sky-switch"><input type="checkbox" id="g-sync" ${g.driveSyncEnabled ? 'checked' : ''} /><span class="sky-slider"></span></label></div>
+        <div class="flex items-center justify-around text-xs font-bold">
+          <label class="flex items-center gap-1.5 cursor-pointer"><input type="radio" name="g-sync-mode" value="DAILY" ${g.driveSyncMode !== 'MONTHLY' ? 'checked' : ''} class="check-sky" /><span>ملف جديد يومياً</span></label>
+          <label class="flex items-center gap-1.5 cursor-pointer"><input type="radio" name="g-sync-mode" value="MONTHLY" ${g.driveSyncMode === 'MONTHLY' ? 'checked' : ''} class="check-sky" /><span>ملف جديد شهرياً</span></label>
+        </div>
+      </div>
+
       <!-- Section 1: Accounts, Categories & Identity -->
       <div class="dm-panel p-3.5 space-y-2">
         <h3 class="dm-head text-xs mb-1">📂 إدارة الحسابات والهوية والتصنيفات</h3>
@@ -3791,24 +3825,6 @@ function openSubScreen(kind) {
           <button type="button" onclick="openSubScreen('REMINDERS')" class="dm-btn-soft min-h-11 px-3 text-right">⏰ إدارة التذكيرات</button>
           <button type="button" onclick="openSubScreen('SORTING')" class="dm-btn-soft min-h-11 px-3 text-right">⇅ طرق ترتيب الحسابات والعمليات</button>
           <button type="button" onclick="openSubScreen('ABOUT')" class="dm-btn-soft min-h-11 px-3 text-right">ℹ️ عن التطبيق</button>
-        </div>
-      </div>
-
-      <!-- Section 2: Cloud Drive & Backup Sync -->
-      <div class="dm-panel p-3.5 space-y-2.5">
-        <h3 class="dm-head text-xs mb-1">☁️ النسخ الاحتياطي والمزامنة السحابية</h3>
-        <div class="rounded-xl bg-emerald-100 dark:bg-emerald-950/50 p-3 flex items-center justify-between gap-2">
-          <div class="flex-1 min-w-0">
-            <div class="text-[11px] font-black text-emerald-900 dark:text-emerald-300">الحساب المتصل بجوجل درايف</div>
-            <input id="g-drive" dir="ltr" value="${escHtml(g.driveEmail)}" placeholder="اضغط لاختيار حساب Google" class="bg-transparent font-bold w-full focus:outline-none text-xs" />
-          </div>
-          <button type="button" onclick="if(window.pickGoogleAccountForDrive) pickGoogleAccountForDrive()" class="px-2.5 h-8 rounded-lg bg-emerald-600 text-white text-[11px] font-black shrink-0 cursor-pointer">اختيار ✏️</button>
-        </div>
-        <button type="button" onclick="openSubScreen('BACKUP')" class="dm-btn-soft w-full h-10 cursor-pointer text-xs">☁️ إدارة النسخ الاحتياطي المشفّرة والاستعادة</button>
-        <div class="flex items-center justify-between pt-1"><span>مزامنة قاعدة البيانات على جوجل درايف</span><label class="sky-switch"><input type="checkbox" id="g-sync" ${g.driveSyncEnabled ? 'checked' : ''} /><span class="sky-slider"></span></label></div>
-        <div class="flex items-center justify-around text-xs font-bold">
-          <label class="flex items-center gap-1.5 cursor-pointer"><input type="radio" name="g-sync-mode" value="DAILY" ${g.driveSyncMode !== 'MONTHLY' ? 'checked' : ''} class="check-sky" /><span>ملف جديد يومياً</span></label>
-          <label class="flex items-center gap-1.5 cursor-pointer"><input type="radio" name="g-sync-mode" value="MONTHLY" ${g.driveSyncMode === 'MONTHLY' ? 'checked' : ''} class="check-sky" /><span>ملف جديد شهرياً</span></label>
         </div>
       </div>
 
@@ -3953,7 +3969,7 @@ function openSubScreen(kind) {
         <img src="${APP_IDENTITY.mark}" alt="" class="w-20 h-20 mx-auto rounded-[18px]" />
         <h3 class="text-lg font-black">${APP_IDENTITY.name}</h3>
         <p class="text-[11px] font-bold text-[#1F6F86]">${APP_IDENTITY.tagline} · ${APP_IDENTITY.en}</p>
-        <p class="text-xs font-bold text-slate-500 dark:text-slate-400">الإصدار 1.0.0 — بدون إعلانات</p>
+        <p class="text-xs font-bold text-slate-500 dark:text-slate-400">الإصدار ${APP_VERSION} — بدون إعلانات</p>
         <div class="border-t border-slate-100 dark:border-slate-800 pt-3 text-xs font-bold leading-7 text-slate-600 dark:text-slate-300">
           حسابات وتصنيفات وعملات متعددة<br>تحويل مرتبط بين الحسابات وتذكيرات<br>تقارير PDF وExcel ومشاركة واتساب<br>توقيع إلكتروني ونسخ احتياطي مشفّر<br>حماية PIN والبصمة ودعم العربية RTL
         </div>
@@ -3973,10 +3989,19 @@ function openSubScreen(kind) {
   } else if (kind === 'BACKUP') {
     title.textContent = 'النسخ الاحتياطي والاستعادة';
     body.innerHTML = `
+      <div class="dm-panel p-4 space-y-3 border-2 border-emerald-600/40">
+        <h3 class="dm-head text-sm mb-1">☁️ Google Drive — الأهم</h3>
+        <p class="text-[11px] text-slate-500 dark:text-slate-400">الحسابات والحركات على الجهاز تعمل بدون إنترنت. الاتصال مطلوب فقط عند الرفع إلى درايف.</p>
+        <span id="drive-account-badge" dir="ltr" class="block text-[11px] font-bold text-[#16324A] dark:text-sky-400 truncate">لم يتم اختيار حساب</span>
+        <input type="password" id="backup-password" placeholder="كلمة سر النسخة المشفّرة (اختياري للرفع السريع)" class="dm-field w-full h-10 font-bold" />
+        <button type="button" onclick="if(window.pickGoogleAccountForDrive) pickGoogleAccountForDrive()" class="dm-btn-soft w-full h-10 cursor-pointer">اختيار / تغيير حساب Google</button>
+        <button type="button" onclick="if(window.backupToDriveFromExit) backupToDriveFromExit(); else if(window.backupToDrive) backupToDrive()" class="dm-btn w-full h-12 cursor-pointer">☁️ رفع نسخة احتياطي إلى Google Drive</button>
+        <button type="button" onclick="if(window.restoreFromDrive) restoreFromDrive()" class="dm-btn-soft w-full h-10 cursor-pointer">عرض / استعادة نسخ Drive</button>
+        <div id="drive-backups-list" class="space-y-1.5 pt-1"></div>
+      </div>
       <div class="dm-panel p-4 space-y-3">
-        <h3 class="dm-head text-sm mb-1">🔐 التشفير المحلي والسحابي (AES-256)</h3>
+        <h3 class="dm-head text-sm mb-1">🔐 النسخ المحلية المشفّرة</h3>
         <p class="text-[11px] text-slate-500 dark:text-slate-400">تُستخدم كلمة السر لتشفير النسخة وفك تشفيرها فقط (لا تُحفظ في التطبيق).</p>
-        <input type="password" id="backup-password" placeholder="أدخل كلمة سر النسخة المشفّرة" class="dm-field w-full h-10 font-bold" />
         <label class="flex items-center gap-2 text-xs font-bold cursor-pointer"><input type="checkbox" id="backup-merge-mode" class="check-sky" /><span>دمج بيانات الملف مع البيانات الحالية بدلاً من الاستبدال</span></label>
         <div class="grid grid-cols-2 gap-2">
           <button type="button" onclick="if(window.exportEncryptedBackupJSON) exportEncryptedBackupJSON()" class="dm-btn h-10 cursor-pointer">تصدير نسخة مشفّرة</button>
@@ -3986,19 +4011,6 @@ function openSubScreen(kind) {
           <button type="button" onclick="triggerImportJSON()" class="dm-btn h-10 cursor-pointer">استيراد من ملف</button>
           <button type="button" onclick="if(window.restoreLastSnapshotBeforeRestore) restoreLastSnapshotBeforeRestore()" class="h-10 rounded-xl bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 font-black cursor-pointer">تراجع لآخر نسخة</button>
         </div>
-      </div>
-      <div class="dm-panel p-4 space-y-3">
-        <div class="flex items-center justify-between gap-2">
-          <h3 class="dm-head text-sm mb-1">رفع إلى جوجل درايف</h3>
-        <p class="text-[11px] text-slate-500 dark:text-slate-400">الحسابات والحركات والنسخ على الجهاز تعمل بدون إنترنت. الاتصال مطلوب فقط عند الرفع إلى درايف.</p>
-          <span id="drive-account-badge" dir="ltr" class="text-[11px] font-bold text-[#16324A] dark:text-sky-400 truncate max-w-[180px]">لم يتم اختيار حساب</span>
-        </div>
-        <button type="button" onclick="if(window.pickGoogleAccountForDrive) pickGoogleAccountForDrive()" class="dm-btn-soft w-full h-10 cursor-pointer">اختيار / تغيير حساب Google</button>
-        <div class="grid grid-cols-2 gap-2">
-          <button type="button" onclick="if(window.backupToDrive) backupToDrive()" class="dm-btn h-10 cursor-pointer">رفع نسخة إلى Drive</button>
-          <button type="button" onclick="if(window.restoreFromDrive) restoreFromDrive()" class="dm-btn h-10 cursor-pointer">عرض نسخ Drive</button>
-        </div>
-        <div id="drive-backups-list" class="space-y-1.5 pt-1"></div>
       </div>
       <div class="dm-panel p-4 space-y-3">
         <h3 class="dm-head text-sm mb-1">🗓️ الحفظ التلقائي اليومي</h3>

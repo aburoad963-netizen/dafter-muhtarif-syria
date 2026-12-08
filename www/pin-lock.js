@@ -1,6 +1,6 @@
 /* pin-lock.js — قفل التطبيق برمز PIN من 4 أرقام (اختياري)، مع تجزئة وملح محليين.
    لا يُخزَّن الرمز نفسه أبداً؛ يُخزَّن فقط SHA-256(ملح + ':' + الرمز) والملح العشوائي.
-   يعيد القفل تلقائياً إن بقي التطبيق في الخلفية أو دون لمس أكثر من 60 ثانية.
+   يُطلب الرمز عند فتح التطبيق أو عند الضغط على «قفل الآن» فقط — دون قفل تلقائي بعد الخمول.
    ملاحظة بنية الملف: hashPin() وتصدير module.exports موضوعان قبل أي استخدام لـ window/document حتى
    يبقى الملف قابلاً لـ require() من Node للاختبارات، بينما بقية الملف (ربط الواجهة الفعلي) لا يعمل
    إلا داخل متصفح. */
@@ -24,30 +24,10 @@
 
     if (typeof document === 'undefined') return; /* بيئة Node (اختبار): لا نربط الواجهة */
 
-    const RELOCK_MS = 60000;
     root.isAppUnlockedThisSession = root.isAppUnlockedThisSession || false;
     root.pinFailedAttempts = root.pinFailedAttempts || 0;
 
     let currentDigits = '';
-    let hiddenAt = null;
-    let lastActiveAt = Date.now();
-    let idleTimer = null;
-
-    function bumpIdle() {
-        lastActiveAt = Date.now();
-    }
-
-    function tickIdleLock() {
-        if (!isPinEnabled()) return;
-        if (document.hidden) return;
-        const screen = document.getElementById('pin-lock-screen');
-        const locked = screen && !screen.classList.contains('hidden');
-        if (locked) return;
-        if (Date.now() - lastActiveAt >= RELOCK_MS) {
-            root.isAppUnlockedThisSession = false;
-            showPinLockScreen();
-        }
-    }
 
     function getSecStore() {
         if (typeof db !== 'undefined' && db && db.general) return db.general;
@@ -131,7 +111,6 @@
         if (ok) {
             root.isAppUnlockedThisSession = true;
             root.pinFailedAttempts = 0;
-            bumpIdle();
             hidePinLockScreen();
             try { showToast('تم فتح القفل بنجاح'); } catch (e) {}
         } else {
@@ -209,7 +188,7 @@
         if (!hasPin) {
             card.innerHTML = `
                 <h3 class="font-black text-sm text-slate-900 dark:text-white mb-1">🔐 تعيين رمز قفل (PIN)</h3>
-                <p class="text-[11px] text-slate-500 dark:text-slate-400 mb-3">عند تفعيله سيُطلب إدخاله عند فتح التطبيق أو بعد دقيقة دون استخدام، أو العودة من الخلفية بعد دقيقة.</p>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mb-3">عند تفعيله سيُطلب إدخاله عند فتح التطبيق فقط. لن يُقفل تلقائياً أثناء الاستخدام أو عند العودة من الخلفية.</p>
                 <form id="pin-set-form" class="flex gap-2">
                     <input type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" id="pin-set-input" dir="ltr" placeholder="4 أرقام" class="h-10 px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-center tracking-widest w-32 focus:outline-none focus:border-[#16324A]">
                     <button type="submit" class="h-10 px-4 rounded-xl bg-[#16324A] hover:bg-[#0E2233] text-white font-bold text-xs cursor-pointer">تفعيل القفل</button>
@@ -228,7 +207,7 @@
         } else {
             card.innerHTML = `
                 <h3 class="font-black text-sm text-slate-900 dark:text-white mb-1">🔐 قفل التطبيق (PIN) مُفعَّل</h3>
-                <p class="text-[11px] text-slate-500 dark:text-slate-400 mb-3">سيُطلب رمز PIN عند فتح التطبيق، أو بعد دقيقة دون لمس، أو العودة من الخلفية بعد دقيقة.</p>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mb-3">سيُطلب رمز PIN عند فتح التطبيق. استخدم «قفل الآن» إذا أردت قفل الشاشة يدوياً.</p>
                 <div class="flex flex-wrap gap-2">
                     <button type="button" id="test-pin-lock-btn" class="h-10 px-3.5 rounded-xl bg-sky-50 dark:bg-sky-950/60 text-[#0086B8] dark:text-sky-400 border border-sky-200 dark:border-sky-800 font-bold text-xs cursor-pointer">قفل الآن</button>
                     <button type="button" id="disable-pin-btn" class="h-10 px-3.5 rounded-xl bg-rose-50 dark:bg-rose-950 text-[#b91c1c] dark:text-rose-400 border border-rose-200 dark:border-rose-800 font-bold text-xs cursor-pointer">تعطيل القفل</button>
@@ -241,23 +220,6 @@
         if (typeof root.renderBiometricSettingsCard === 'function') root.renderBiometricSettingsCard();
     }
     root.renderPinSettingsCard = renderSettingsCard;
-
-    document.addEventListener('visibilitychange', () => {
-        if (document.hidden) {
-            hiddenAt = Date.now();
-            return;
-        }
-        bumpIdle();
-        if (hiddenAt && Date.now() - hiddenAt > RELOCK_MS && isPinEnabled()) {
-            root.isAppUnlockedThisSession = false;
-            showPinLockScreen();
-        }
-        hiddenAt = null;
-    });
-    ['pointerdown', 'keydown', 'touchstart'].forEach((ev) => {
-        document.addEventListener(ev, bumpIdle, { passive: true });
-    });
-    idleTimer = setInterval(tickIdleLock, 4000);
 
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', () => { setTimeout(initAppPinSecurity, 0); });

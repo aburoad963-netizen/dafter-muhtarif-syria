@@ -1,6 +1,6 @@
 {
   "name": "dafter-muhtarif-syria",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "دفتر محترف سوريا — offline debt ledger app",
   "scripts": {
     "test": "node --test \"www/tests/*.test.js\"",
