@@ -35,12 +35,7 @@ const DEFAULT_DB = {
   currencyFilter: 'محلي',
   sortMode: 'DEFAULT',
   categories: [
-    { name: DEFAULT_CATEGORY, enabled: true },
-    { name: 'حسابات العالية', enabled: true },
-    { name: 'عبدالله الرأفت', enabled: true },
-    { name: 'حسابات جاسم', enabled: true },
-    { name: 'حسابات نمر', enabled: true },
-    { name: 'شبكات وتوزيع بطاقات', enabled: true }
+    { name: DEFAULT_CATEGORY, enabled: true, color: CAT_PALETTE[0] }
   ],
   currencies: [
     { name: 'محلي', symbol: 'محلي' },
@@ -48,12 +43,12 @@ const DEFAULT_DB = {
   ],
   profile: {
     logo: '',
-    nameAr: 'شبكة الزين اللاسلكية — دفتر محترف سوريا',
-    nameEn: 'ALZAIN WIFI',
-    addrAr: 'جاسم وما حولها',
-    addrEn: 'Jasem',
-    phone: '0952575089',
-    email: 'ALZAIN NET',
+    nameAr: '',
+    nameEn: '',
+    addrAr: '',
+    addrEn: '',
+    phone: '',
+    email: '',
     signature: true,
     signatureImage: '',
     stamp: true,
@@ -145,6 +140,7 @@ function loadDB() {
       merged.general.txSort = 'DATE_ASC';
     }
     ensureDefaultCategory(merged);
+    pruneDemoSeedCategories(merged);
     return merged;
   } catch (e) {
     return JSON.parse(JSON.stringify(DEFAULT_DB));
@@ -156,13 +152,32 @@ function ensureDefaultCategory(store) {
   if (!target) return DEFAULT_CATEGORY;
   if (!Array.isArray(target.categories)) target.categories = [];
   if (!target.categories.some(c => c.name === DEFAULT_CATEGORY)) {
-    target.categories.unshift({ name: DEFAULT_CATEGORY, enabled: true });
+    target.categories.unshift({ name: DEFAULT_CATEGORY, enabled: true, color: CAT_PALETTE[0] });
   }
   target.categories.forEach((c, i) => {
     if (!c.color) c.color = CAT_PALETTE[i % CAT_PALETTE.length];
   });
-  if (!target.activeCategory) target.activeCategory = DEFAULT_CATEGORY;
+  if (!target.activeCategory || target.activeCategory === 'الكل') target.activeCategory = DEFAULT_CATEGORY;
   return DEFAULT_CATEGORY;
+}
+
+const DEMO_SEED_CATEGORIES = ['حسابات العالية', 'عبدالله الرأفت', 'حسابات جاسم', 'حسابات نمر', 'شبكات وتوزيع بطاقات'];
+
+function pruneDemoSeedCategories(store) {
+  const target = store || (typeof db !== 'undefined' ? db : null);
+  if (!target || !Array.isArray(target.categories)) return;
+  const used = new Set((target.persons || []).map(p => p.category).filter(Boolean));
+  const next = target.categories.filter(c => {
+    if (!c || !c.name) return false;
+    if (c.name === DEFAULT_CATEGORY) return true;
+    if (!DEMO_SEED_CATEGORIES.includes(c.name)) return true;
+    return used.has(c.name);
+  });
+  if (!next.length) next.push({ name: DEFAULT_CATEGORY, enabled: true, color: CAT_PALETTE[0] });
+  target.categories = next;
+  if (!target.categories.some(c => c.name === target.activeCategory)) {
+    target.activeCategory = DEFAULT_CATEGORY;
+  }
 }
 
 function fillTxCategorySelect(selected) {
@@ -4463,6 +4478,7 @@ function handleImportJSON(e) {
       };
       if (!Array.isArray(db.categories) || !db.categories.length) db.categories = defaults.categories;
       ensureDefaultCategory(db);
+      pruneDemoSeedCategories(db);
       if (!Array.isArray(db.currencies) || !db.currencies.length) db.currencies = defaults.currencies;
       if (!Array.isArray(db.persons)) db.persons = [];
       if (!Array.isArray(db.transactions)) db.transactions = [];
@@ -4591,6 +4607,7 @@ function applyRestoredDbObject(parsed) {
   };
   if (!Array.isArray(db.categories) || !db.categories.length) db.categories = defaults.categories;
   ensureDefaultCategory(db);
+  pruneDemoSeedCategories(db);
   if (!Array.isArray(db.currencies) || !db.currencies.length) db.currencies = defaults.currencies;
   if (!Array.isArray(db.persons)) db.persons = [];
   if (!Array.isArray(db.transactions)) db.transactions = [];
