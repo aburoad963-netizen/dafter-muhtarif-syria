@@ -60,7 +60,13 @@
         }
         return r;
     }
-    const docCount = () => { try { return (appState.transactions || []).length; } catch (e) { return 0; } };
+    const docCount = () => {
+        try {
+            if (typeof db !== 'undefined' && Array.isArray(db.transactions)) return db.transactions.length;
+            if (typeof appState !== 'undefined' && Array.isArray(appState.transactions)) return appState.transactions.length;
+        } catch (e) {}
+        return 0;
+    };
 
     /* ---------- التخزين في أكثر من مكان ---------- */
     async function readCopies() {
@@ -192,7 +198,17 @@
             const a = b.getAttribute('data-a');
             if (a === 'close') return closeDlg();
             if (a === 'copyid') return copyText(fmtId(), b);
-            if (a === 'wa') { try { root.open(waLink(), '_blank'); } catch (e) {} return; }
+            if (a === 'wa') {
+                const url = waLink();
+                try {
+                    if (root.AndroidNative && typeof AndroidNative.openExternalUrl === 'function') {
+                        AndroidNative.openExternalUrl(url);
+                    } else {
+                        root.open(url, '_blank', 'noopener,noreferrer');
+                    }
+                } catch (e) {}
+                return;
+            }
             if (a === 'buy') { try { await PA_PLAY_BILLING.purchase(); await touch(); } catch (e) {} return; }
             if (a === 'activate') {
                 b.disabled = true;
@@ -231,16 +247,10 @@
     }
     function renderChips() {
         for (const id of ['pa-lic-slot-hdr', 'pa-lic-slot-home']) {
-            const host = document.getElementById(id); if (!host) continue;
-            if (id === 'pa-lic-slot-home') { host.innerHTML = ''; continue; }
-            const m = chipModel(id);
-            if (!m) { host.innerHTML = ''; continue; }
-            host.innerHTML = `<button type="button" class="pa-lic-chip lvl-${m.lvl}" title="${esc(m.tip)}"><span aria-hidden="true">${m.ico}</span><span>${esc(m.txt)}</span></button>`;
-            host.querySelector('button').onclick = openActivation;
+            const host = document.getElementById(id); if (host) host.innerHTML = '';
         }
     }
     function renderBanner() {
-        /* الشريط الأحمر السفلي فقط عند انتهاء التجربة؛ العدّ التنازلي صار شارة في الرئيسية */
         let bar = document.getElementById('pa-lic-banner');
         const st = GATE.ev.status;
         const show = GATE.ready && st === 'expired';
@@ -250,13 +260,13 @@
         if (!bar) {
             bar = document.createElement('div');
             bar.id = 'pa-lic-banner'; bar.className = 'no-print';
-            document.body.appendChild(bar);
+            (document.getElementById('app-shell') || document.body).appendChild(bar);
         }
-        bar.innerHTML = '<span>🔒 وضع القراءة فقط — انتهت الفترة التجريبية</span><button type="button">تفعيل</button>';
+        bar.innerHTML = '<span class="truncate">🔒 وضع القراءة فقط — انتهت التجربة</span><button type="button">تفعيل</button>';
         bar.querySelector('button').onclick = openActivation;
     }
     function renderCard() {
-        const host = document.getElementById('view-settings');
+        const host = document.getElementById('pa-lic-settings-host') || document.getElementById('view-settings');
         if (!host || GATE.ev.status === 'unknown') return;
         let card = document.getElementById('pa-lic-card');
         if (!card) {
@@ -270,6 +280,7 @@
         const c = card.querySelector('[data-a="copy"]'); if (c) c.onclick = () => copyText(fmtId(), c);
         const o = card.querySelector('[data-a="open"]'); if (o) o.onclick = openActivation;
     }
+    GATE.renderCard = renderCard;
     function renderAll() { renderBanner(); renderCard(); }
     try { new MutationObserver(() => { if (GATE.ready) renderChips(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['dir'] }); } catch (e) {}
 
@@ -278,6 +289,7 @@
     css.textContent = `
     .pa-modal-backdrop { position: fixed; inset: 0; z-index: 9999; background: rgba(15,23,42,.6); display: flex; align-items: center; justify-content: center; padding: 16px; }
     .pa-modal { background: var(--pa-card, #fff); color: var(--pa-text, #0f172a); border-radius: 18px; padding: 20px; width: 100%; max-width: 440px; box-shadow: 0 20px 60px rgba(0,0,0,.3); }
+    .dark .pa-modal, .dark .pa-lic-card { --pa-card: #0f172a; --pa-text: #f1f5f9; --pa-muted: #94a3b8; --pa-field: #1e293b; --pa-line: #334155; --pa-line-strong: #475569; }
     .pa-exit-ic { font-size: 28px; text-align: center; }
     .pa-modal h3 { margin: 4px 0 10px; text-align: center; font-size: 17px; font-weight: 900; }
     .pa-lic-modal { max-width: 420px; }
@@ -288,35 +300,50 @@
     .pa-lic-st.warn { color: var(--pa-danger, #b91c1c); } .pa-lic-st.ok { color: var(--pa-success, #047857); }
     .pa-lic-row, .pa-lic-foot { display: flex; gap: 8px; margin-top: 8px; } .pa-lic-row > *, .pa-lic-foot > * { flex: 1; }
     .pa-lic-modal .bk-primary { width: 100%; margin-top: 12px; }
-    .bk-primary { background: var(--brand-800, #1e3a8a); color: #fff; border: 0; border-radius: 12px; padding: 10px 14px; font-weight: 800; cursor: pointer; }
+    .bk-primary { background: #16324A; color: #fff; border: 0; border-radius: 8px; padding: 10px 14px; font-weight: 800; cursor: pointer; }
     .bk-secondary { background: var(--pa-field, #f1f5f9); color: var(--pa-text, #0f172a); border: 1px solid var(--pa-line, #e2e8f0); border-radius: 12px; padding: 10px 14px; font-weight: 800; cursor: pointer; }
     .pa-lic-err { min-height: 18px; margin-top: 6px; color: var(--pa-danger, #b91c1c); font-size: 12px; font-weight: 700; }
-    .pa-lic-card { padding: 16px; border: 1px solid var(--pa-line, #e2e8f0); border-radius: 16px; background: var(--pa-card, #fff); }
-    .pa-lic-card h3 { margin: 0 0 6px; font-size: 15px; font-weight: 900; }
-    .pa-lic-idrow { display: flex; align-items: center; gap: 10px; margin: 8px 0; } .pa-lic-idrow b { font: 900 18px ui-monospace, Consolas, monospace; letter-spacing: 2px; }
-    .pa-lic-card .bk-primary, .pa-lic-card .bk-secondary { padding: 10px 14px; border-radius: 12px; font-weight: 800; }
-    .pa-lic-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 6px 12px; border: 1px solid var(--pa-line-strong, #cbd5e1); border-radius: 999px; font-family: inherit; font-size: 12px; font-weight: 800; line-height: 1.3; cursor: pointer; white-space: nowrap; transition: filter .15s, box-shadow .15s; background: transparent; }
+    .pa-lic-card { padding: 14px; border: 1px solid var(--pa-line, #e2e8f0); border-radius: 12px; background: var(--pa-card, #fff); color: var(--pa-text, #0f172a); }
+    .pa-lic-card h3 { margin: 0 0 6px; font-size: 14px; font-weight: 900; }
+    .pa-lic-idrow { display: flex; align-items: center; gap: 10px; margin: 8px 0; } .pa-lic-idrow b { font: 900 16px ui-monospace, Consolas, monospace; letter-spacing: 2px; }
+    .pa-lic-card .bk-primary, .pa-lic-card .bk-secondary { padding: 9px 12px; border-radius: 10px; font-weight: 800; font-size: 12px; }
+    .pa-lic-chip { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 4px 9px; border: 1px solid var(--pa-line-strong, #cbd5e1); border-radius: 999px; font-family: inherit; font-size: 11px; font-weight: 800; line-height: 1.25; cursor: pointer; white-space: nowrap; transition: filter .15s, box-shadow .15s; background: transparent; }
     .pa-lic-chip:hover { filter: brightness(.97); box-shadow: 0 2px 8px rgba(15, 35, 60, .12); } .pa-lic-chip:focus-visible { outline: 2px solid var(--pa-primary, #1d4ed8); outline-offset: 2px; }
     .pa-lic-chip.lvl-ok { background: var(--pa-success-soft, #ecfdf5); color: var(--pa-success, #047857); border-color: var(--pa-success, #047857); }
     .pa-lic-chip.lvl-warn { background: var(--pa-warning-soft, #fffbeb); color: var(--pa-warning, #b45309); border-color: var(--pa-warning, #b45309); }
     .pa-lic-chip.lvl-bad { background: var(--pa-danger-soft, #fef2f2); color: var(--pa-danger, #b91c1c); border-color: var(--pa-danger, #b91c1c); }
-    .pa-lic-chip.lvl-done { padding: 3px 9px; font-size: 11px; background: var(--pa-success-soft, #ecfdf5); color: var(--pa-success, #047857); border-color: transparent; }
+    .pa-lic-chip.lvl-done { padding: 3px 8px; font-size: 10.5px; background: var(--pa-success-soft, #ecfdf5); color: var(--pa-success, #047857); border-color: transparent; }
     #pa-lic-slot-hdr:empty, #pa-lic-slot-home:empty { display: none; }
     @media print { .pa-lic-chip { display: none !important; } }
-    #pa-lic-banner { position: fixed; z-index: 9990; inset-inline: 12px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; border: 1px solid var(--pa-danger-bd, #fecaca); border-radius: 14px; background: var(--pa-danger-soft, #fef2f2); color: var(--pa-danger, #b91c1c); font-size: 13px; font-weight: 800; box-shadow: 0 4px 14px rgba(0,0,0,.15); }
-    #pa-lic-banner button { padding: 7px 14px; border: 0; border-radius: 10px; background: var(--pa-danger-fill, #dc2626); color: #fff; font-weight: 900; }
-    @media (min-width: 1024px) { #pa-lic-banner { inset-inline-start: auto; max-width: 420px; bottom: 16px; } }
+    body.pa-readonly #app-shell { padding-bottom: 58px; }
+    body.pa-readonly #screen-ledger, body.pa-readonly #screen-sub { bottom: 58px; }
+    #pa-lic-banner { position: absolute; z-index: 45; inset-inline: 8px; bottom: 6px; height: 46px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 12px; border: 1px solid var(--pa-danger-bd, #fecaca); border-radius: 12px; background: var(--pa-danger-soft, #fef2f2); color: var(--pa-danger, #b91c1c); font-size: 12px; font-weight: 800; box-shadow: 0 2px 10px rgba(0,0,0,.12); }
+    #pa-lic-banner button { padding: 6px 14px; border: 0; border-radius: 9px; background: var(--pa-danger-fill, #dc2626); color: #fff; font-weight: 900; font-size: 12px; flex-shrink: 0; cursor: pointer; }
     @media print { #pa-lic-banner { display: none !important; } }`;
     document.head.appendChild(css);
 
-    /* ابدأ بعد أول تهيئة كاملة للواجهة (نهاية refreshEntireUI) */
+    function ensureStarted() {
+        if (!GATE._started) { GATE._started = true; try { start(); } catch (e) {} }
+    }
     const origRefresh = root.refreshEntireUI;
     if (typeof origRefresh === 'function') {
         root.refreshEntireUI = function () {
             const r = origRefresh.apply(this, arguments);
-            if (!GATE._started) { GATE._started = true; try { start(); } catch (e) {} }
+            ensureStarted();
             return r;
         };
+    }
+    const origRenderAccounts = root.renderAccountsList;
+    if (typeof origRenderAccounts === 'function') {
+        root.renderAccountsList = function () {
+            const r = origRenderAccounts.apply(this, arguments);
+            ensureStarted();
+            return r;
+        };
+    }
+    if (typeof document !== 'undefined') {
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ensureStarted);
+        else ensureStarted();
     }
     document.addEventListener('visibilitychange', () => { if (!document.hidden) touch(); });
     root.paOpenLicense = openActivation;

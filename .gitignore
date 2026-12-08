@@ -1,17 +1,41 @@
+# Dependencies
 node_modules/
+
+# Signing & secrets — never commit
 android/keystore.properties
 *.jks
 *.keystore
+www/license-secret.js
+tools/license-secret.hex.txt
+google-services.json
+**/google-services.json
+
+# Android local / generated
+android/local.properties
+android/env.generated.bat
 android/app/build/
 android/build/
 android/.gradle/
-android/local.properties
+android/capacitor-cordova-android-plugins/
+android/app/src/main/assets/public
+android/app/src/main/assets/capacitor.config.json
+android/app/src/main/assets/capacitor.plugins.json
+android/app/src/main/res/xml/config.xml
 
+# Build artifacts
 *.apk
 *.aab
-
+*.ap_
+*.dex
 releases/
 
-# سرّ التفعيل (لا يُرفع أبداً)
-www/license-secret.js
-tools/license-secret.hex.txt
+# IDE / OS clutter
+.idea/
+**/.idea/workspace.xml
+**/.idea/caches/
+.trae-html-share-packages/
+*.iml
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini

@@ -1,7 +1,7 @@
-# سياسة الخصوصية — دفتر محترف سوريا
-آخر تحديث: 27 تشرين الثاني 2026
+# سياسة الخصوصية — دفتر المُحترف
+آخر تحديث: 8 كانون الأول 2026
 
-تطبيق «دفتر محترف سوريا» (Daftar Muhtarif Syria) تطبيق دفتر ديون/حسابات بسيط يعمل بدون إنترنت، طوّره باسل محمد الخابور.
+تطبيق «دفتر المُحترف» (Daftar Al-Muhtarif) دفتر ديون وحسابات يعمل بدون إنترنت، طوّره باسل الخابور.
 
 **البيانات التي يعالجها التطبيق:** الأشخاص (الزبائن/الدائنون)، حركات كل شخص (التاريخ، المبلغ، التفاصيل)، التصنيفات، وإعدادات التطبيق التي يدخلها المستخدم بنفسه.
 
@@ -12,6 +12,7 @@
 **الأذونات:**
 - البصمة / قفل الشاشة: يتحقق منها نظام أندرويد مباشرة، ولا يصل التطبيق إلى بيانات البصمة.
 - الإنترنت: لمزامنة Google Drive فقط عند طلب المستخدم.
+- الإشعارات والتنبيهات: لتذكيرات مواعيد الدفع التي يضبطها المستخدم.
 
 لا يستخدم هذا التطبيق الكاميرا ولا يطلب إذنها.
 
@@ -19,19 +20,19 @@
 
 **حذف البيانات:** يستطيع المستخدم حذف كل البيانات من «الإعدادات ← تصفير كافة البيانات» أو بحذف التطبيق.
 
-**التواصل:** باسل محمد الخابور — 0952575089
+**التواصل:** باسل الخابور — واتساب 00963952575089 — البريد: basel.alkabor@gmail.com
 
 ---
 
-# Privacy Policy — Daftar Muhtarif Syria
-Last updated: 27 November 2026
+# Privacy Policy — Daftar Al-Muhtarif
+Last updated: 8 December 2026
 
-Daftar Muhtarif Syria is a simple offline debt-ledger app developed by Basel Mohammed Al-Kabor.
+Daftar Al-Muhtarif is an offline debt-ledger app developed by Basel Al-Kabor.
 
 - **Data:** people (customers/creditors), each person's transactions (date, amount, details), categories, and app settings entered by the user.
 - **Storage:** on the user's device only. The developer operates no server and collects no data.
 - **Google Drive backup (optional):** when enabled by the user, a copy is uploaded to the user's own Google Drive. Backups are always encrypted with a user-chosen password (AES-256); the developer has no access.
-- **Permissions:** biometric/screen lock (verified by Android, the app never accesses biometric data); internet (Drive sync on user request only). This app does not use the camera and does not request camera permission.
+- **Permissions:** biometric/screen lock (verified by Android, the app never accesses biometric data); internet (Drive sync on user request only); notifications for user-created reminders. This app does not use the camera and does not request camera permission.
 - **Third parties:** no data sharing, no ads, no tracking.
 - **Deletion:** Settings → Reset all data, or uninstall the app.
-- **Contact:** Basel Mohammed Al-Kabor — +963 952 575 089
+- **Contact:** Basel Al-Kabor — WhatsApp +963 952 575 089 — basel.alkabor@gmail.com

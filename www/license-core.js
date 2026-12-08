@@ -28,7 +28,8 @@
         return new Uint8Array(await subtle().digest('SHA-256', enc(text)));
     }
     async function hmac(secretBytes, text) {
-        const key = await subtle().importKey('raw', secretBytes, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+        const keyBytes = typeof secretBytes === 'string' ? hexToBytes(secretBytes) : secretBytes;
+        const key = await subtle().importKey('raw', keyBytes, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
         return new Uint8Array(await subtle().sign('HMAC', key, enc(text)));
     }
     function base32(bytes, chars) {

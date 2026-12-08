@@ -1,13 +1,19 @@
 package com.mhtrfsyria.daftar;
 
+import android.content.ClipData;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.DashPathEffect;
 import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.graphics.pdf.PdfDocument;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.CancellationSignal;
@@ -20,15 +26,20 @@ import android.print.PdfPrintCallbacks;
 import android.print.PrintAttributes;
 import android.print.PrintDocumentAdapter;
 import android.print.PrintDocumentInfo;
-import android.util.Base64;
 import android.print.PrintManager;
+import android.util.Base64;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowManager;
+import android.widget.FrameLayout;
 import android.text.Layout;
 import android.text.StaticLayout;
 import android.text.TextDirectionHeuristics;
 import android.text.TextPaint;
 import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
-import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
@@ -42,6 +53,11 @@ import androidx.biometric.BiometricManager;
 import androidx.biometric.BiometricPrompt;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebChromeClient;
 import com.getcapacitor.BridgeWebViewClient;
@@ -83,9 +99,11 @@ import java.util.concurrent.atomic.AtomicBoolean;
    (انظر Task 9 Ruling في سجلّ الخطة). أسماء وتواقيع كل دالة @JavascriptInterface
    محفوظة كما في المرجع كي تبقى استدعاءات www/*.js تعمل دون تعديل. */
 public class MainActivity extends BridgeActivity {
-    private static final long DOCUMENT_TIMEOUT_MS = 20000L;
+    private static final long DOCUMENT_TIMEOUT_MS = 45000L;
     private static final long HTML_TRANSFER_TIMEOUT_MS = 120000L;
-    private static final int HTML_TRANSFER_CHUNK_BYTES = 128 * 1024;
+    private static final int HTML_TRANSFER_CHUNK_BYTES = 512 * 1024;
+    private static final String PRINT_DOC_URL = "https://daftar-print.local/doc.html";
+    private static final int NOTIFICATION_PERMISSION_REQUEST = 4201;
     private static final long HTML_TRANSFER_MAX_BYTES = 16L * 1024 * 1024;
     private static final String HTML_TRANSFER_FILE_PREFIX = ".html-transfer-";
     private static final Object PDF_JOB_LOCK = new Object();
@@ -115,6 +133,8 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
+        applySystemBarInsets();
+
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
@@ -139,12 +159,18 @@ public class MainActivity extends BridgeActivity {
                 result -> {
                     Runnable pendingAction = pendingDriveAction;
                     pendingDriveAction = null;
+                    String email = pendingEmail;
+                    String fileName = pendingFileName;
+                    String jsonContent = pendingJsonContent;
+                    pendingEmail = null;
+                    pendingFileName = null;
+                    pendingJsonContent = null;
                     if (result.getResultCode() == RESULT_OK && pendingAction != null) {
                         pendingAction.run();
                     } else if (pendingAction != null && webView != null) {
                         webView.post(() -> webView.evaluateJavascript("window.onDriveBackupsError && window.onDriveBackupsError(" + jsQuote("تم إلغاء منح الصلاحية") + ")", null));
-                    } else if (result.getResultCode() == RESULT_OK && pendingEmail != null) {
-                        performDriveUpload(pendingEmail, pendingFileName, pendingJsonContent, false);
+                    } else if (result.getResultCode() == RESULT_OK && email != null) {
+                        performDriveUpload(email, fileName, jsonContent, false);
                     } else if (webView != null) {
                         webView.post(() -> webView.evaluateJavascript("window.onAndroidDriveSyncError && window.onAndroidDriveSyncError(" + jsQuote("تم إلغاء منح الصلاحية") + ")", null));
                     }
@@ -152,6 +178,24 @@ public class MainActivity extends BridgeActivity {
         );
 
         setupNativeBridge();
+    }
+
+    private void applySystemBarInsets() {
+        try {
+            Window window = getWindow();
+            window.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS | WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION);
+            window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+            WindowCompat.setDecorFitsSystemWindows(window, true);
+            window.setStatusBarColor(Color.parseColor("#0F2740"));
+            window.setNavigationBarColor(Color.parseColor("#E8E1D3"));
+
+            WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(window, window.getDecorView());
+            if (controller != null) {
+                controller.setAppearanceLightStatusBars(false); // أيقونات بيضاء على شريط الحالة السماوي
+                controller.setAppearanceLightNavigationBars(true); // أيقونات داكنة على شريط التنقل السفلي الفاتح
+            }
+        } catch (Exception ignored) {
+        }
     }
 
     @Override
@@ -171,10 +215,12 @@ public class MainActivity extends BridgeActivity {
             return cachedTajawalTypeface;
         }
         String[] assetPaths = {
+                "public/cairo-regular.ttf",
+                "cairo-regular.ttf",
+                "public/cairo-bold.ttf",
+                "cairo-bold.ttf",
                 "public/tajawal.ttf",
-                "tajawal.ttf",
-                "public/Tajawal.ttf",
-                "Tajawal.ttf"
+                "tajawal.ttf"
         };
         for (String path : assetPaths) {
             try {
@@ -205,6 +251,7 @@ public class MainActivity extends BridgeActivity {
                     public void onPageFinished(WebView view, String url) {
                         try {
                             super.onPageFinished(view, url);
+                            view.evaluateJavascript("window.dispatchEvent(new Event('androidnative-ready'))", null);
                         } catch (Exception e) {
                             notifyNativeError("تعذر تحميل الصفحة: " + errorMessage(e));
                         }
@@ -214,21 +261,29 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
-    /* زر الرجوع: تعالجه الصفحة أولاً (إغلاق نافذة / رجوع داخلي / نافذة تأكيد الخروج).
-       ملاحظة: evaluateJavascript يعيد النص بصيغة JSON، فإذا أعادت الصفحة نصاً يصبح "\"true\"" بعلامتي اقتباس
-       فلا يطابق "true" ويُرسَل التطبيق للخلفية خطأً. لذلك تعيد الصفحة قيمة منطقية فعلية ونقارن بعد إزالة الاقتباس. */
+    private void ensureNotificationPermission() {
+        if (android.os.Build.VERSION.SDK_INT < 33) return;
+        if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                == android.content.pm.PackageManager.PERMISSION_GRANTED) return;
+        android.content.SharedPreferences prefs = getSharedPreferences("dm_reminders", MODE_PRIVATE);
+        if (prefs.getBoolean("permission_requested", false)) return;
+        prefs.edit().putBoolean("permission_requested", true).apply();
+        requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},
+                NOTIFICATION_PERMISSION_REQUEST);
+    }
+
+    /* زر الرجوع يبقى داخل التطبيق دائماً. الخروج فقط من زر «خروج» في نافذة التأكيد. */
     private void handleNativeBack() {
-        if (webView == null) {
-            moveTaskToBack(true);
-            return;
-        }
+        if (webView == null) return;
         webView.evaluateJavascript(
-                "(function(){try{if(typeof window.handleAndroidBack==='function'){window.handleAndroidBack();return true;}}catch(e){}return false;})()",
+                "(function(){try{if(typeof window.handleAndroidBack==='function'){return !!window.handleAndroidBack();}}catch(e){}return true;})()",
                 result -> {
                     String r = result == null ? "" : result.replace("\"", "").trim();
-                    if (!"true".equals(r)) {
-                        /* الصفحة لم تعالج الضغطة (غير جاهزة): نخفي التطبيق فقط. لا نستخدم goBack() لأن التطبيق يدير سجلّه داخلياً. */
-                        moveTaskToBack(true);
+                    if (!"true".equalsIgnoreCase(r) && !"false".equalsIgnoreCase(r)) {
+                        webView.evaluateJavascript(
+                                "(function(){try{if(typeof openExitModal==='function')openExitModal();}catch(e){}})()",
+                                null
+                        );
                     }
                 }
         );
@@ -302,9 +357,13 @@ public class MainActivity extends BridgeActivity {
         boolean startNow;
         synchronized (PDF_JOB_LOCK) {
             if (pdfQueueStopped) return;
-            pdfJobQueue.add(job);
-            startNow = !pdfJobRunning;
-            if (startNow) pdfJobRunning = true;
+            if (pdfJobRunning) {
+                pdfJobQueue.add(job);
+                startNow = false;
+            } else {
+                pdfJobRunning = true;
+                startNow = true;
+            }
         }
         if (startNow) runOnUiThread(job);
     }
@@ -351,14 +410,63 @@ public class MainActivity extends BridgeActivity {
                 .build();
     }
 
+    private String prepareHtmlForPrintWebView(String htmlDoc) {
+        String html = htmlDoc == null ? "" : htmlDoc;
+        String baseTag = "<base href=\"" + PRINT_DOC_URL + "\">";
+        if (html.matches("(?s).*(?i)<base\\b[^>]*>.*")) {
+            html = html.replaceAll("(?i)<base\\b[^>]*>", baseTag);
+        } else if (html.matches("(?s).*(?i)<head\\b[^>]*>.*")) {
+            html = html.replaceFirst("(?i)<head\\b[^>]*>", "$0" + baseTag);
+        } else {
+            html = "<!DOCTYPE html><html dir=\"rtl\" lang=\"ar\"><head><meta charset=\"UTF-8\">"
+                    + baseTag + "</head><body>" + html + "</body></html>";
+        }
+        return html;
+    }
+
+    private boolean isAppContentUrl(String url) {
+        if (url == null) return true;
+        String lower = url.toLowerCase(Locale.ROOT);
+        if ("about:blank".equals(lower)) return true;
+        if (lower.contains("index.html")) return true;
+        if (lower.startsWith("capacitor://") || lower.startsWith("https://localhost")
+                || lower.startsWith("http://localhost")
+                || lower.contains("appassets.androidplatform.net")
+                || lower.contains("/android_asset/")) return true;
+        return false;
+    }
+
+    private void attachPrintWebView(WebView view) {
+        int width = 794;
+        int height = 1123;
+        ViewGroup root = findViewById(android.R.id.content);
+        if (root != null) {
+            if (root.getWidth() > 0) {
+                width = Math.max(720, root.getWidth());
+                height = Math.max(1024, (int) (width * 297f / 210f));
+            }
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(width, height);
+            lp.leftMargin = -width - 16;
+            view.setAlpha(0f);
+            view.setVisibility(View.INVISIBLE);
+            if (view.getParent() instanceof ViewGroup) {
+                ((ViewGroup) view.getParent()).removeView(view);
+            }
+            root.addView(view, lp);
+        }
+        view.measure(
+                View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, width, height);
+    }
+
     private void createHtmlPdfAndShare(String safeFileName, String htmlDoc, String fallbackText, String paper) {
         final HtmlPdfJob job;
         try {
             job = new HtmlPdfJob(safeFileName, htmlDoc, fallbackText, paper);
         } catch (Exception e) {
-            String message = "تعذر تشغيل مولّد PDF: " + errorMessage(e);
-            notifyNativeError(message);
-            createTextPdfAndShare(safeFileName, fallbackText, paper, this::completePdfJob);
+            notifyNativeError("تعذر تشغيل مولّد PDF: " + errorMessage(e));
+            completePdfJob();
             return;
         }
         try {
@@ -382,6 +490,7 @@ public class MainActivity extends BridgeActivity {
         private volatile ParcelFileDescriptor descriptor;
         private volatile CancellationSignal layoutCancellation;
         private volatile CancellationSignal writeCancellation;
+        private PrintDocumentAdapter printAdapter;
 
         HtmlPdfJob(String finalFileName, String htmlDocument, String fallbackText, String paper) {
             this.finalFileName = finalFileName;
@@ -399,71 +508,21 @@ public class MainActivity extends BridgeActivity {
             try {
                 view.setBackgroundColor(Color.WHITE);
                 view.getSettings().setJavaScriptEnabled(false);
-                view.getSettings().setAllowFileAccess(true);
+                view.getSettings().setAllowFileAccess(false);
+                view.getSettings().setAllowContentAccess(false);
                 view.getSettings().setBuiltInZoomControls(false);
+                attachPrintWebView(view);
+                view.setWebChromeClient(new WebChromeClient() {
+                    @Override
+                    public void onProgressChanged(WebView pageView, int newProgress) {
+                        if (newProgress >= 100) schedulePdfRender(pageView);
+                    }
+                });
                 view.setWebViewClient(new WebViewClient() {
                     @Override
                     public void onPageFinished(WebView pageView, String url) {
-                        if (completed.get() || !rendering.compareAndSet(false, true)) return;
-                        try {
-                            File targetDir = getPdfTargetDirectory();
-                            temporaryPdf = new File(targetDir, ".pdf-" + UUID.randomUUID() + ".part");
-                            PrintDocumentAdapter adapter = pageView.createPrintDocumentAdapter(finalFileName);
-                            layoutCancellation = new CancellationSignal();
-                            adapter.onLayout(null, getDocumentPrintAttributes(paper), layoutCancellation,
-                                    PdfPrintCallbacks.createLayout(new PdfPrintCallbacks.LayoutListener() {
-                                        @Override
-                                        public void onLayoutFinished(int pageCount, boolean changed) {
-                                            if (completed.get()) return;
-                                            if (pageCount <= 0) {
-                                                fail("لم يتم العثور على صفحات قابلة للطباعة");
-                                                return;
-                                            }
-                                            final File temp = temporaryPdf;
-                                            if (temp == null) {
-                                                fail("تعذر إنشاء ملف PDF المؤقت");
-                                                return;
-                                            }
-                                            try {
-                                                ParcelFileDescriptor opened = ParcelFileDescriptor.open(temp,
-                                                        ParcelFileDescriptor.MODE_CREATE
-                                                                | ParcelFileDescriptor.MODE_TRUNCATE
-                                                                | ParcelFileDescriptor.MODE_WRITE_ONLY);
-                                                descriptor = opened;
-                                                if (completed.get()) {
-                                                    closeQuietly(opened);
-                                                    deleteQuietly(temp);
-                                                    return;
-                                                }
-                                                writeCancellation = new CancellationSignal();
-                                                adapter.onWrite(new PageRange[]{PageRange.ALL_PAGES}, opened,
-                                                        writeCancellation,
-                                                        PdfPrintCallbacks.createWrite(pageCount,
-                                                                new PdfPrintCallbacks.WriteListener() {
-                                                                    @Override
-                                                                    public void onWriteFinished(PageRange[] writtenPages) {
-                                                                        if (completed.get()) return;
-                                                                        finishOnce(() -> finalizeWrittenPdf(temp));
-                                                                    }
-
-                                                                    @Override
-                                                                    public void onWriteFailed(CharSequence error) {
-                                                                        fail(errorMessage(error));
-                                                                    }
-                                                                }));
-                                            } catch (Exception e) {
-                                                fail("تعذر كتابة ملف PDF: " + errorMessage(e));
-                                            }
-                                        }
-
-                                        @Override
-                                        public void onLayoutFailed(CharSequence error) {
-                                            fail(errorMessage(error));
-                                        }
-                                    }), null);
-                        } catch (Exception e) {
-                            fail("تعذر تجهيز ملف PDF: " + errorMessage(e));
-                        }
+                        if (isAppContentUrl(url)) return;
+                        schedulePdfRender(pageView);
                     }
 
                     @Override
@@ -484,9 +543,87 @@ public class MainActivity extends BridgeActivity {
                         return true;
                     }
                 });
-                view.loadDataWithBaseURL("file:///android_asset/public/", htmlDocument, "text/html", "UTF-8", null);
+                view.loadDataWithBaseURL(
+                        PRINT_DOC_URL,
+                        prepareHtmlForPrintWebView(htmlDocument),
+                        "text/html",
+                        "UTF-8",
+                        null);
+                mainHandler.postDelayed(() -> schedulePdfRender(view), 900);
             } catch (Exception e) {
                 fail("تعذر تشغيل مولّد PDF: " + errorMessage(e));
+            }
+        }
+
+        private void schedulePdfRender(WebView pageView) {
+            if (completed.get() || !rendering.compareAndSet(false, true)) return;
+            mainHandler.postDelayed(() -> startPdfRender(pageView), 400);
+        }
+
+        private void startPdfRender(WebView pageView) {
+            if (completed.get()) return;
+            try {
+                File targetDir = getPdfTargetDirectory();
+                temporaryPdf = new File(targetDir, ".pdf-" + UUID.randomUUID() + ".part");
+                printAdapter = pageView.createPrintDocumentAdapter(finalFileName);
+                final PrintDocumentAdapter adapter = printAdapter;
+                adapter.onStart();
+                layoutCancellation = new CancellationSignal();
+                PrintAttributes attrs = getDocumentPrintAttributes(paper);
+                adapter.onLayout(attrs, attrs, layoutCancellation,
+                        PdfPrintCallbacks.createLayout(new PdfPrintCallbacks.LayoutListener() {
+                            @Override
+                            public void onLayoutFinished(int pageCount, boolean changed) {
+                                if (completed.get()) return;
+                                if (pageCount == 0) {
+                                    fail("لم يتم العثور على صفحات قابلة للطباعة");
+                                    return;
+                                }
+                                final int expectedPages = pageCount > 0 ? pageCount : -1;
+                                final File temp = temporaryPdf;
+                                if (temp == null) {
+                                    fail("تعذر إنشاء ملف PDF المؤقت");
+                                    return;
+                                }
+                                try {
+                                    ParcelFileDescriptor opened = ParcelFileDescriptor.open(temp,
+                                            ParcelFileDescriptor.MODE_CREATE
+                                                    | ParcelFileDescriptor.MODE_TRUNCATE
+                                                    | ParcelFileDescriptor.MODE_WRITE_ONLY);
+                                    descriptor = opened;
+                                    if (completed.get()) {
+                                        closeQuietly(opened);
+                                        deleteQuietly(temp);
+                                        return;
+                                    }
+                                    writeCancellation = new CancellationSignal();
+                                    adapter.onWrite(new PageRange[]{PageRange.ALL_PAGES}, opened,
+                                            writeCancellation,
+                                            PdfPrintCallbacks.createWrite(expectedPages,
+                                                    new PdfPrintCallbacks.WriteListener() {
+                                                        @Override
+                                                        public void onWriteFinished(PageRange[] writtenPages) {
+                                                            if (completed.get()) return;
+                                                            finishOnce(() -> finalizeWrittenPdf(temp));
+                                                        }
+
+                                                        @Override
+                                                        public void onWriteFailed(CharSequence error) {
+                                                            fail(errorMessage(error));
+                                                        }
+                                                    }));
+                                } catch (Exception e) {
+                                    fail("تعذر كتابة ملف PDF: " + errorMessage(e));
+                                }
+                            }
+
+                            @Override
+                            public void onLayoutFailed(CharSequence error) {
+                                fail(errorMessage(error));
+                            }
+                        }), null);
+            } catch (Exception e) {
+                fail("تعذر تجهيز ملف PDF: " + errorMessage(e));
             }
         }
 
@@ -538,7 +675,8 @@ public class MainActivity extends BridgeActivity {
 
         private void fallbackAfterCompletion(String message) {
             notifyNativeError(message);
-            createTextPdfAndShare(finalFileName, fallbackText, paper, MainActivity.this::completePdfJob);
+            /* لا تُنشئ PDF نصي بديل: يظهر ككشف مختلف عن المعاينة */
+            completePdfJob();
         }
 
         private boolean finishOnce(Runnable terminalAction) {
@@ -549,6 +687,13 @@ public class MainActivity extends BridgeActivity {
             cancelQuietly(writeCancellation);
             closeQuietly(descriptor);
             descriptor = null;
+            if (printAdapter != null) {
+                try {
+                    printAdapter.onFinish();
+                } catch (Exception ignored) {
+                }
+                printAdapter = null;
+            }
             try {
                 terminalAction.run();
             } finally {
@@ -702,6 +847,7 @@ public class MainActivity extends BridgeActivity {
                 canvas.drawLine(leftX, y, rightX, y, darkLinePaint);
                 y += 18f;
 
+                int pageNumber = 1;
                 for (String rawLine : safeText.split("\n")) {
                     String line = rawLine.trim();
                     if (line.isEmpty()) {
@@ -710,9 +856,9 @@ public class MainActivity extends BridgeActivity {
                     }
                     y = drawWrappedText(canvas, line, rightX, y, contentWidth, bodyPaint);
                     if (y > pageHeight - 60f) {
-                        drawPageFooter(canvas, 1, pageWidth, pageHeight, baseFont);
+                        drawPageFooter(canvas, pageNumber++, pageWidth, pageHeight, baseFont);
                         document.finishPage(page);
-                        page = document.startPage(new PdfDocument.PageInfo.Builder(pageWidth, pageHeight, 1).create());
+                        page = document.startPage(new PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create());
                         canvas = page.getCanvas();
                         canvas.drawColor(Color.WHITE);
                         y = thermal ? 24f : 42f;
@@ -727,6 +873,7 @@ public class MainActivity extends BridgeActivity {
                 canvas.drawLine(leftX, y, rightX, y, dashPaint);
                 y += 13f;
                 canvas.drawText("دفتر محترف سوريا", pageWidth / 2f, y, footerPaint);
+                drawPageFooter(canvas, pageNumber, pageWidth, pageHeight, baseFont);
 
                 document.finishPage(page);
                 document.writeTo(new FileOutputStream(temporaryPdf));
@@ -771,29 +918,46 @@ public class MainActivity extends BridgeActivity {
 
     private void shareGeneratedPdfUri(File pdfFile) {
         if (isFinishing() || isDestroyed()) return;
-        try {
-            validatePdfFile(pdfFile);
-            Uri contentUri = FileProvider.getUriForFile(
-                    this,
-                    getPackageName() + ".fileprovider",
-                    pdfFile
-            );
+        runOnUiThread(() -> {
+            try {
+                validatePdfFile(pdfFile);
+                Uri contentUri = FileProvider.getUriForFile(
+                        this,
+                        getPackageName() + ".fileprovider",
+                        pdfFile
+                );
 
-            Intent sendIntent = new Intent(Intent.ACTION_SEND);
-            sendIntent.setType("application/pdf");
-            sendIntent.putExtra(Intent.EXTRA_STREAM, contentUri);
-            sendIntent.putExtra(Intent.EXTRA_SUBJECT, "كشف حساب - دفتر محترف سوريا");
-            sendIntent.putExtra(Intent.EXTRA_TEXT, "مرفق ملف كشف الحساب بصيغة PDF");
-            sendIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                Intent sendIntent = new Intent(Intent.ACTION_SEND);
+                sendIntent.setType("application/pdf");
+                sendIntent.putExtra(Intent.EXTRA_STREAM, contentUri);
+                sendIntent.putExtra(Intent.EXTRA_SUBJECT, "كشف حساب - دفتر المُحترف");
+                sendIntent.putExtra(Intent.EXTRA_TEXT, "مرفق كشف الحساب بصيغة PDF");
+                sendIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                sendIntent.setClipData(ClipData.newUri(getContentResolver(), pdfFile.getName(), contentUri));
 
-            Intent chooser = Intent.createChooser(sendIntent, "مشاركة أو طباعة ملف PDF");
-            chooser.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            startActivity(chooser);
-        } catch (Exception e) {
-            String message = "تعذر مشاركة ملف PDF: " + errorMessage(e);
-            notifyNativeError(message);
-            Toast.makeText(this, message, Toast.LENGTH_LONG).show();
-        }
+                int queryFlags = PackageManager.MATCH_DEFAULT_ONLY;
+                if (android.os.Build.VERSION.SDK_INT >= 23) {
+                    queryFlags |= PackageManager.MATCH_ALL;
+                }
+                List<ResolveInfo> targets = getPackageManager().queryIntentActivities(sendIntent, queryFlags);
+                for (ResolveInfo info : targets) {
+                    if (info.activityInfo == null) continue;
+                    grantUriPermission(
+                            info.activityInfo.packageName,
+                            contentUri,
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    );
+                }
+
+                Intent chooser = Intent.createChooser(sendIntent, "مشاركة كشف الحساب");
+                chooser.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                startActivity(chooser);
+            } catch (Exception e) {
+                String message = "تعذر مشاركة ملف PDF: " + errorMessage(e);
+                notifyNativeError(message);
+                Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+            }
+        });
     }
 
     private String jsQuote(String input) {
@@ -936,28 +1100,20 @@ public class MainActivity extends BridgeActivity {
             mainHandler.postDelayed(timeoutRunnable, DOCUMENT_TIMEOUT_MS);
             try {
                 view.getSettings().setJavaScriptEnabled(false);
-                view.getSettings().setAllowFileAccess(true);
+                view.getSettings().setAllowFileAccess(false);
+                view.getSettings().setAllowContentAccess(false);
+                attachPrintWebView(view);
+                view.setWebChromeClient(new WebChromeClient() {
+                    @Override
+                    public void onProgressChanged(WebView pageView, int newProgress) {
+                        if (newProgress >= 100) schedulePrint(pageView);
+                    }
+                });
                 view.setWebViewClient(new WebViewClient() {
                     @Override
                     public void onPageFinished(WebView pageView, String url) {
-                        if (completed.get() || !pageHandled.compareAndSet(false, true)) return;
-                        mainHandler.removeCallbacks(timeoutRunnable);
-                        if (isFinishing() || isDestroyed()) {
-                            completeOnce();
-                            return;
-                        }
-                        try {
-                            PrintManager pm = (PrintManager) getSystemService(Context.PRINT_SERVICE);
-                            if (pm == null) {
-                                fail("خدمة الطباعة غير متاحة");
-                                return;
-                            }
-                            PrintDocumentAdapter delegate = pageView.createPrintDocumentAdapter(jobName);
-                            pm.print(jobName, new CleanupPrintDocumentAdapter(delegate, HtmlPrintJob.this),
-                                    getDocumentPrintAttributes(paper));
-                        } catch (Exception e) {
-                            fail("تعذرت الطباعة: " + errorMessage(e));
-                        }
+                        if (isAppContentUrl(url)) return;
+                        schedulePrint(pageView);
                     }
 
                     @Override
@@ -978,9 +1134,41 @@ public class MainActivity extends BridgeActivity {
                         return true;
                     }
                 });
-                view.loadDataWithBaseURL("file:///android_asset/public/", html != null ? html : "", "text/html", "UTF-8", null);
+                view.loadDataWithBaseURL(
+                        PRINT_DOC_URL,
+                        prepareHtmlForPrintWebView(html),
+                        "text/html",
+                        "UTF-8",
+                        null);
+                mainHandler.postDelayed(() -> schedulePrint(view), 900);
             } catch (Exception e) {
                 fail("تعذر تشغيل الطباعة: " + errorMessage(e));
+            }
+        }
+
+        private void schedulePrint(WebView pageView) {
+            if (completed.get() || !pageHandled.compareAndSet(false, true)) return;
+            mainHandler.postDelayed(() -> openPrintDialog(pageView), 400);
+        }
+
+        private void openPrintDialog(WebView pageView) {
+            if (completed.get()) return;
+            mainHandler.removeCallbacks(timeoutRunnable);
+            if (isFinishing() || isDestroyed()) {
+                completeOnce();
+                return;
+            }
+            try {
+                PrintManager pm = (PrintManager) getSystemService(Context.PRINT_SERVICE);
+                if (pm == null) {
+                    fail("خدمة الطباعة غير متاحة");
+                    return;
+                }
+                PrintDocumentAdapter delegate = pageView.createPrintDocumentAdapter(jobName);
+                pm.print(jobName, new CleanupPrintDocumentAdapter(delegate, HtmlPrintJob.this),
+                        getDocumentPrintAttributes(paper));
+            } catch (Exception e) {
+                fail("تعذرت الطباعة: " + errorMessage(e));
             }
         }
 
@@ -1127,6 +1315,10 @@ public class MainActivity extends BridgeActivity {
     private void destroyWebViewNow(WebView view) {
         if (view == null) return;
         try {
+            if (view.getParent() instanceof ViewGroup) {
+                ((ViewGroup) view.getParent()).removeView(view);
+            }
+            view.stopLoading();
             view.removeAllViews();
             view.destroy();
         } catch (Exception ignored) {
@@ -1380,7 +1572,20 @@ public class MainActivity extends BridgeActivity {
         super.onDestroy();
     }
 
+    private boolean hasNetwork() {
+        ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+        if (cm == null) return false;
+        Network network = cm.getActiveNetwork();
+        if (network == null) return false;
+        NetworkCapabilities caps = cm.getNetworkCapabilities(network);
+        return caps != null && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
+    }
+
     private void performDriveUpload(String email, String fileName, String jsonContent, boolean allowConsentPrompt) {
+        if (!hasNetwork()) {
+            notifyDriveError("لا يوجد اتصال. الرفع إلى جوجل درايف يحتاج إنترنت، وباقي البرنامج يعمل على الجهاز.");
+            return;
+        }
         new Thread(() -> {
             try {
                 String scope = "oauth2:https://www.googleapis.com/auth/drive.file";
@@ -1456,7 +1661,12 @@ public class MainActivity extends BridgeActivity {
 
     private HttpURLConnection openDriveConnection(URL url, String token, String method) throws Exception {
         HttpURLConnection conn = (HttpURLConnection) url.openConnection();
-        conn.setRequestMethod(method);
+        if ("PATCH".equalsIgnoreCase(method)) {
+            conn.setRequestMethod("POST");
+            conn.setRequestProperty("X-HTTP-Method-Override", "PATCH");
+        } else {
+            conn.setRequestMethod(method);
+        }
         conn.setRequestProperty("Authorization", "Bearer " + token);
         conn.setConnectTimeout(15000);
         conn.setReadTimeout(30000);
@@ -1833,6 +2043,111 @@ public class MainActivity extends BridgeActivity {
         @JavascriptInterface
         public void uploadToDrive(String email, String fileName, String jsonContent) {
             performDriveUpload(email, fileName, jsonContent, true);
+        }
+
+        @JavascriptInterface
+        public void syncNativeReminders(String remindersJson) {
+            runOnUiThread(() -> {
+                if (remindersJson != null && !remindersJson.trim().equals("[]")) {
+                    ensureNotificationPermission();
+                }
+                ReminderScheduler.sync(MainActivity.this, remindersJson);
+            });
+        }
+
+        @JavascriptInterface
+        public boolean shareExcelFile(String fileName, String content) {
+            try {
+                String name = (fileName == null ? "report.xls" : fileName).replaceAll("[^A-Za-z0-9._-]+", "_");
+                if (!name.toLowerCase(Locale.ROOT).endsWith(".xls")) name += ".xls";
+                File dir = getPdfTargetDirectory();
+                final File out = new File(dir, name);
+                try (FileOutputStream fos = new FileOutputStream(out)) {
+                    fos.write((content == null ? "" : content).getBytes(StandardCharsets.UTF_8));
+                }
+                runOnUiThread(() -> {
+                    try {
+                        Uri uri = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".fileprovider", out);
+                        Intent send = new Intent(Intent.ACTION_SEND);
+                        send.setType("application/vnd.ms-excel");
+                        send.putExtra(Intent.EXTRA_STREAM, uri);
+                        send.putExtra(Intent.EXTRA_SUBJECT, "تقرير حسابات - دفتر محترف سوريا");
+                        send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        Intent chooser = Intent.createChooser(send, "حفظ أو مشاركة ملف Excel");
+                        chooser.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        startActivity(chooser);
+                    } catch (Exception e) {
+                        notifyNativeError("تم حفظ التقرير لكن تعذرت المشاركة: " + errorMessage(e));
+                    }
+                });
+                return true;
+            } catch (Exception e) {
+                notifyNativeError("تعذر تصدير ملف Excel: " + errorMessage(e));
+                return false;
+            }
+        }
+
+        /* تصدير ومشاركة ملف Excel/CSV من تقارير التطبيق */
+        @JavascriptInterface
+        public boolean shareCsvFile(String fileName, String csvContent) {
+            try {
+                String name = (fileName == null ? "report.csv" : fileName).replaceAll("[^A-Za-z0-9._-]+", "_");
+                if (!name.toLowerCase(Locale.ROOT).endsWith(".csv")) name += ".csv";
+                File dir = getPdfTargetDirectory();
+                final File out = new File(dir, name);
+                try (FileOutputStream fos = new FileOutputStream(out)) {
+                    fos.write((csvContent == null ? "" : csvContent).getBytes(StandardCharsets.UTF_8));
+                }
+                runOnUiThread(() -> {
+                    try {
+                        Uri uri = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".fileprovider", out);
+                        Intent send = new Intent(Intent.ACTION_SEND);
+                        send.setType("text/csv");
+                        send.putExtra(Intent.EXTRA_STREAM, uri);
+                        send.putExtra(Intent.EXTRA_SUBJECT, "تقرير حسابات - دفتر محترف سوريا");
+                        send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        Intent chooser = Intent.createChooser(send, "حفظ أو مشاركة ملف Excel (CSV)");
+                        chooser.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        startActivity(chooser);
+                    } catch (Exception e) {
+                        notifyNativeError("تم حفظ التقرير لكن تعذرت المشاركة: " + errorMessage(e));
+                    }
+                });
+                return true;
+            } catch (Exception e) {
+                notifyNativeError("تعذر تصدير ملف التقرير: " + errorMessage(e));
+                return false;
+            }
+        }
+
+        /* فتح الروابط الخارجية (واتساب / اتصال / رسائل / متصفح) بأمان خارج WebView */
+        @JavascriptInterface
+        public boolean openExternalUrl(String url) {
+            if (url == null || url.trim().isEmpty()) return false;
+            final String cleanUrl = url.trim();
+            final String lower = cleanUrl.toLowerCase(Locale.ROOT);
+            if (!lower.startsWith("https://") && !lower.startsWith("http://")
+                    && !lower.startsWith("tel:") && !lower.startsWith("sms:")
+                    && !lower.startsWith("whatsapp:")) {
+                return false;
+            }
+            runOnUiThread(() -> {
+                try {
+                    Intent intent;
+                    if (lower.startsWith("tel:")) {
+                        intent = new Intent(Intent.ACTION_DIAL, Uri.parse(cleanUrl));
+                    } else if (lower.startsWith("sms:")) {
+                        intent = new Intent(Intent.ACTION_SENDTO, Uri.parse(cleanUrl));
+                    } else {
+                        intent = new Intent(Intent.ACTION_VIEW, Uri.parse(cleanUrl));
+                    }
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(intent);
+                } catch (Exception e) {
+                    notifyNativeError("لا يوجد تطبيق متاح لفتح هذا الرابط");
+                }
+            });
+            return true;
         }
     }
 }

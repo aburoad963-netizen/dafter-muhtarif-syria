@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="دفتر المُحترف">
+  <rect width="512" height="512" rx="96" fill="#0F2740"/>
+  <rect x="118" y="108" width="276" height="296" rx="18" fill="#FFFDF8"/>
+  <rect x="118" y="108" width="28" height="296" rx="10" fill="#D7C49A"/>
+  <rect x="172" y="168" width="186" height="10" rx="5" fill="#0F2740" opacity="0.88"/>
+  <rect x="172" y="204" width="186" height="10" rx="5" fill="#0F2740" opacity="0.55"/>
+  <rect x="172" y="240" width="148" height="10" rx="5" fill="#1F6F86"/>
+  <rect x="172" y="276" width="186" height="10" rx="5" fill="#0F2740" opacity="0.35"/>
+  <rect x="172" y="328" width="92" height="12" rx="6" fill="#D7C49A"/>
+</svg>
