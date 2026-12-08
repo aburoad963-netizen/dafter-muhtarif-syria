@@ -22,7 +22,7 @@ const APP_IDENTITY = {
   mark: 'brand-mark.svg',
   markData: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="96" fill="#0F2740"/><rect x="118" y="108" width="276" height="296" rx="18" fill="#FFFDF8"/><rect x="118" y="108" width="28" height="296" rx="10" fill="#D7C49A"/><rect x="172" y="168" width="186" height="10" rx="5" fill="#0F2740" opacity="0.88"/><rect x="172" y="204" width="186" height="10" rx="5" fill="#0F2740" opacity="0.55"/><rect x="172" y="240" width="148" height="10" rx="5" fill="#1F6F86"/><rect x="172" y="276" width="186" height="10" rx="5" fill="#0F2740" opacity="0.35"/><rect x="172" y="328" width="92" height="12" rx="6" fill="#D7C49A"/></svg>')
 };
-const APP_VERSION = '1.0.1';
+const APP_VERSION = '1.0.2';
 let accountStatusFilter = 'ALL';
 let batchKashfMode = false;
 const batchSelected = new Set();
@@ -830,7 +830,7 @@ function renderAccountsList() {
       const catColor = categoryColor(p.category);
       const checked = batchSelected.has(p.id) ? 'checked' : '';
       return `
-        <article class="orig-acct ${rowCls}${p.pinned ? ' is-pinned' : ''}" style="border-inline-start:4px solid ${catColor}">
+        <article class="orig-acct ${rowCls}${p.pinned ? ' is-pinned' : ''}" data-id="${escAttr(p.id)}" style="border-inline-start:4px solid ${catColor}">
           ${batchKashfMode ? `<input type="checkbox" ${checked} onclick="event.stopPropagation(); toggleBatchPerson('${escAttr(p.id)}', this.checked)" aria-label="تحديد للكشف" class="check-sky shrink-0" />` : ''}
           <button type="button" class="acct-star ${p.pinned ? 'is-on' : ''}" onclick="event.stopPropagation(); togglePinPerson('${escAttr(p.id)}')" aria-label="تثبيت">★</button>
           <button type="button" class="orig-acct-add" onclick="event.stopPropagation(); openAddTxModal('${escAttr(p.id)}')" aria-label="إضافة حركة">
@@ -851,6 +851,7 @@ function renderAccountsList() {
         </article>
       `;
     }).join('');
+    bindAccountLongPress(container);
   }
 
   const bDebit = document.getElementById('bottom-debit-total');
@@ -1977,34 +1978,52 @@ function wrapHtmlDocumentForPrint(docTitle, contentHtml, paper) {
       src: url('cairo-bold.ttf') format('truetype');
     }
     ${pageRule}
-    * {
-      box-sizing: border-box;
-      -webkit-print-color-adjust: exact !important;
-      print-color-adjust: exact !important;
-    }
+    * { box-sizing: border-box; }
     html, body {
       margin: 0;
       padding: 0;
-      background: #FFFDF8 !important;
-      color: #0F2740;
+      background: ${thermal ? '#fff' : '#FFFDF8'} !important;
+      color: ${thermal ? '#000' : '#0F2740'};
       font-family: 'Cairo', system-ui, -apple-system, sans-serif;
-      font-size: ${thermal ? '10px' : '11px'};
+      font-size: ${thermal ? '11px' : '11px'};
       direction: rtl;
       text-align: right;
-      line-height: 1.45;
+      line-height: 1.35;
     }
     ${thermal ? `
-    .brand-logo, .brand-logo-placeholder { height: 40px; width: 40px; }
-    .brand-name { font-size: 14px; }
-    .header-card { flex-direction: column; align-items: flex-start; gap: 8px; }
-    .doc-badge { min-width: 0; width: 100%; }
-    table.ledger-print-table th, table.ledger-print-table td { font-size: 10px !important; padding: 4px 3px !important; }
-    ` : ''}
+    * {
+      background: #fff !important;
+      color: #000 !important;
+      box-shadow: none !important;
+      -webkit-print-color-adjust: economy !important;
+      print-color-adjust: economy !important;
+    }
+    html, body { width: 72mm; max-width: 72mm; }
+    .print-wrapper { width: 72mm; max-width: 72mm; padding: 0; }
+    .brand-logo, .brand-logo-placeholder { height: 28px; width: 28px; border-radius: 0; border: 1px solid #000; filter: grayscale(1) contrast(1.3); }
+    .brand-name { font-size: 13px; }
+    .brand-en, .brand-sub { font-size: 9px; }
+    .header-card { flex-direction: column; align-items: stretch; gap: 6px; border-bottom: 2px solid #000; padding-bottom: 6px; margin-bottom: 8px; }
+    .doc-badge { min-width: 0; width: 100%; border: 1px solid #000; border-radius: 0; padding: 6px; }
+    .client-bar, .ledger-print-client { border: 1px solid #000; border-radius: 0; padding: 6px; margin-bottom: 8px; }
+    table.ledger-print-table th, table.ledger-print-table td, table.pdf-table th, table.pdf-table td {
+      font-size: 10px !important;
+      padding: 3px 2px !important;
+      border: 1px solid #000 !important;
+      background: #fff !important;
+      color: #000 !important;
+    }
+    .stamp-circle { border: 1px dashed #000; border-radius: 50%; }
+    .footer-note, .summary-box, .net-highlight, .watermark-line { border-color: #000 !important; }
+    ` : `
+    * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    `}
     .print-wrapper {
       width: 100%;
       max-width: 100%;
       padding: 2px;
     }
+    body.is-thermal .print-wrapper { width: 72mm !important; max-width: 72mm !important; padding: 0 !important; }
     .header-card {
       display: flex;
       justify-content: space-between;
@@ -2221,7 +2240,7 @@ function wrapHtmlDocumentForPrint(docTitle, contentHtml, paper) {
     }
   </style>
 </head>
-<body>
+<body class="${thermal ? 'is-thermal' : ''}">
   <div class="print-wrapper">
     ${contentHtml}
   </div>
@@ -2908,6 +2927,75 @@ function renderLedgerScreen(personId) {
   }
 }
 
+function closePersonActionsMenu() {
+  const m = document.getElementById('modal-person-actions');
+  if (m) {
+    m.classList.add('hidden');
+    m.classList.remove('flex');
+  }
+}
+
+function openPersonActionsMenu(personId) {
+  const p = db.persons.find(x => x.id === personId);
+  if (!p) return;
+  activeLedgerPersonId = personId;
+  const title = document.getElementById('person-actions-title');
+  if (title) title.textContent = p.name || 'الحساب';
+  const m = document.getElementById('modal-person-actions');
+  if (m) {
+    m.classList.remove('hidden');
+    m.classList.add('flex');
+  }
+}
+
+function editPersonFromList() {
+  closePersonActionsMenu();
+  openEditPersonModal();
+}
+
+function deletePersonFromList() {
+  closePersonActionsMenu();
+  if (!activeLedgerPersonId) return;
+  if (!window.confirm('حذف هذا الحساب وكل حركاته وتذكيراته؟')) return;
+  deletePersonConfirmUntil = Date.now() + 8000;
+  handleDeleteActivePerson();
+}
+
+function bindAccountLongPress(root) {
+  if (!root) return;
+  root.querySelectorAll('.orig-acct[data-id]').forEach((row) => {
+    const id = row.getAttribute('data-id');
+    let timer = null;
+    let fired = false;
+    const start = () => {
+      if (batchKashfMode) return;
+      fired = false;
+      timer = setTimeout(() => {
+        fired = true;
+        openPersonActionsMenu(id);
+        try { if (navigator.vibrate) navigator.vibrate(18); } catch (e) {}
+      }, 480);
+    };
+    const cancel = () => {
+      if (timer) { clearTimeout(timer); timer = null; }
+    };
+    row.addEventListener('touchstart', start, { passive: true });
+    row.addEventListener('touchend', cancel);
+    row.addEventListener('touchcancel', cancel);
+    row.addEventListener('touchmove', cancel, { passive: true });
+    row.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      openPersonActionsMenu(id);
+    });
+    row.addEventListener('click', (e) => {
+      if (!fired) return;
+      e.preventDefault();
+      e.stopPropagation();
+      fired = false;
+    }, true);
+  });
+}
+
 function openEditPersonModal() {
   if (!activeLedgerPersonId) return;
   const p = db.persons.find(x => x.id === activeLedgerPersonId);
@@ -3017,6 +3105,33 @@ function openAddTxForLedger(dir) {
   const targetRadio = document.getElementById(chosen === 'LANA' ? 'tx-dir-credit' : 'tx-dir-debit');
   if (targetRadio) targetRadio.checked = true;
   syncTxDirSwitch();
+}
+
+function editLedgerTx(id) {
+  const tx = db.transactions.find(t => t.id === id);
+  if (!tx) return;
+  closeTxDetail();
+  if (tx.transferId) {
+    openTransferModal('', tx.transferId);
+    return;
+  }
+  openAddTxModal(tx.personId, tx.id);
+}
+
+function confirmDeleteLedgerTx(id) {
+  const tx = db.transactions.find(t => t.id === id);
+  if (!tx) return;
+  if (!window.confirm(tx.transferId ? 'حذف هذا التحويل من الحسابين؟' : 'حذف هذه الحركة المالية؟')) return;
+  closeTxDetail();
+  deleteTx(id);
+}
+
+function editActiveTxDetail() {
+  if (activeTxDetailId) editLedgerTx(activeTxDetailId);
+}
+
+function deleteActiveTxDetail() {
+  if (activeTxDetailId) confirmDeleteLedgerTx(activeTxDetailId);
 }
 
 function deleteTx(id) {
@@ -3129,33 +3244,34 @@ function buildPersonLedgerDocument(paper, kashfNo) {
   }).join('<div class="ledger-currency-gap"></div>');
 
   const personTitle = `كشف حساب — ${p.name}`;
+  const thermalSheet = paperSize === 'thermal';
   const headerHtml = `
     <style>
-      .ledger-print-client { display:flex; justify-content:space-between; align-items:center; background:#FFFDF8; border:1px solid #DDD4C3; border-radius:10px; padding:10px 14px; margin-bottom:12px; }
-      .ledger-print-client strong { font:900 16px 'Cairo',sans-serif; color:#0F2740; }
-      .ledger-print-client em { font-style:normal; font:800 12px 'Cairo',sans-serif; color:#6A6258; direction:ltr; }
+      .ledger-print-client { display:flex; justify-content:space-between; align-items:center; background:${thermalSheet ? '#fff' : '#FFFDF8'}; border:1px solid ${thermalSheet ? '#000' : '#DDD4C3'}; border-radius:${thermalSheet ? '0' : '10px'}; padding:${thermalSheet ? '6px 8px' : '10px 14px'}; margin-bottom:${thermalSheet ? '8px' : '12px'}; }
+      .ledger-print-client strong { font:900 ${thermalSheet ? '13px' : '16px'} 'Cairo',sans-serif; color:${thermalSheet ? '#000' : '#0F2740'}; }
+      .ledger-print-client em { font-style:normal; font:800 12px 'Cairo',sans-serif; color:${thermalSheet ? '#000' : '#6A6258'}; direction:ltr; }
       table.ledger-print-table { width:100%; margin:0; border-collapse:collapse; table-layout:fixed; direction:rtl; page-break-inside:auto; }
       table.ledger-print-table tr { page-break-inside:avoid; }
-      table.ledger-print-table th { padding:8px 5px; border:1px solid #0F2740; background:#0F2740!important; color:#FFFDF8!important; text-align:center; font:800 12px 'Cairo',sans-serif; }
-      table.ledger-print-table td { height:32px; padding:5px 6px; border:1px solid #DDD4C3; background:#FFFDF8!important; color:#0F2740; text-align:center; font:700 12px 'Cairo',sans-serif; }
-      table.ledger-print-table tbody tr:nth-child(even) td { background:#F6F2E9!important; }
+      table.ledger-print-table th { padding:${thermalSheet ? '4px 2px' : '8px 5px'}; border:1px solid ${thermalSheet ? '#000' : '#0F2740'}; background:${thermalSheet ? '#fff' : '#0F2740'}!important; color:${thermalSheet ? '#000' : '#FFFDF8'}!important; text-align:center; font:800 ${thermalSheet ? '10px' : '12px'} 'Cairo',sans-serif; }
+      table.ledger-print-table td { height:${thermalSheet ? '22px' : '32px'}; padding:${thermalSheet ? '3px 2px' : '5px 6px'}; border:1px solid ${thermalSheet ? '#000' : '#DDD4C3'}; background:#fff!important; color:${thermalSheet ? '#000' : '#0F2740'}; text-align:center; font:700 ${thermalSheet ? '10px' : '12px'} 'Cairo',sans-serif; }
+      table.ledger-print-table tbody tr:nth-child(even) td { background:${thermalSheet ? '#fff' : '#F6F2E9'}!important; }
       table.ledger-print-table .ledger-details { text-align:right; font-weight:600; }
-      table.ledger-print-table .ledger-date { white-space:nowrap; direction:ltr; color:#6A6258; }
+      table.ledger-print-table .ledger-date { white-space:nowrap; direction:ltr; color:${thermalSheet ? '#000' : '#6A6258'}; }
       table.ledger-print-table .ledger-number, table.ledger-print-table .ledger-balance { font-variant-numeric:tabular-nums; }
-      table.ledger-print-table .ledger-balance { color:#B42318; font-weight:800; }
-      table.ledger-print-table .ledger-balance-credit { color:#0F6B45; }
-      table.ledger-print-table .ledger-totals td { height:36px; background:#E8E1D3!important; font-weight:800; }
-      table.ledger-print-table .ledger-total-label, table.ledger-print-table .ledger-closing-label { color:#0F2740; text-align:right; font:800 13px 'Cairo',sans-serif; }
-      table.ledger-print-table .ledger-total-debit { color:#B42318; }
-      table.ledger-print-table .ledger-total-credit { color:#0F6B45; }
-      table.ledger-print-table .ledger-closing td { height:38px; font-weight:800; }
-      table.ledger-print-table .ledger-closing-label { background:#FFFDF8!important; }
-      table.ledger-print-table .ledger-closing-value { background:#FCECEB!important; color:#B42318; }
-      table.ledger-print-table .ledger-closing-credit { background:#E7F4EC!important; color:#0F6B45; }
-      table.ledger-print-table .ledger-empty { height:48px; color:#6A6258; }
-      .ledger-currency-title { margin:10px 0 4px; color:#0F2740; font:800 13px 'Cairo',sans-serif; }
-      .ledger-currency-gap { height:16px; }
-      @media print { .print-wrapper { padding:0; background:#FFFDF8!important; } }
+      table.ledger-print-table .ledger-balance { color:${thermalSheet ? '#000' : '#B42318'}; font-weight:800; }
+      table.ledger-print-table .ledger-balance-credit { color:${thermalSheet ? '#000' : '#0F6B45'}; }
+      table.ledger-print-table .ledger-totals td { height:${thermalSheet ? '24px' : '36px'}; background:${thermalSheet ? '#fff' : '#E8E1D3'}!important; font-weight:800; }
+      table.ledger-print-table .ledger-total-label, table.ledger-print-table .ledger-closing-label { color:${thermalSheet ? '#000' : '#0F2740'}; text-align:right; font:800 ${thermalSheet ? '11px' : '13px'} 'Cairo',sans-serif; }
+      table.ledger-print-table .ledger-total-debit { color:${thermalSheet ? '#000' : '#B42318'}; }
+      table.ledger-print-table .ledger-total-credit { color:${thermalSheet ? '#000' : '#0F6B45'}; }
+      table.ledger-print-table .ledger-closing td { height:${thermalSheet ? '24px' : '38px'}; font-weight:800; }
+      table.ledger-print-table .ledger-closing-label { background:#fff!important; }
+      table.ledger-print-table .ledger-closing-value { background:#fff!important; color:${thermalSheet ? '#000' : '#B42318'}; }
+      table.ledger-print-table .ledger-closing-credit { background:#fff!important; color:${thermalSheet ? '#000' : '#0F6B45'}; }
+      table.ledger-print-table .ledger-empty { height:48px; color:${thermalSheet ? '#000' : '#6A6258'}; }
+      .ledger-currency-title { margin:8px 0 4px; color:${thermalSheet ? '#000' : '#0F2740'}; font:800 12px 'Cairo',sans-serif; }
+      .ledger-currency-gap { height:${thermalSheet ? '8px' : '16px'}; }
+      @media print { .print-wrapper { padding:0; background:#fff!important; } }
     </style>
     ${buildPrintHeader('كشف حساب', [
       { label: 'رقم الكشف', value: String(kashfNo || db.general.nextKashfNo || 1) }
@@ -3773,6 +3889,8 @@ function openSubScreen(kind) {
       <!-- Standalone License / Activation Card (Outside Sections at Top) -->
       <div id="pa-lic-settings-host" class="w-full"></div>
 
+      <details class="set-fold" open>
+        <summary>حماية البيانات — Google Drive</summary>
       <div class="dm-panel p-4 space-y-3 border-2 border-emerald-600/40">
         <h3 class="dm-head text-sm mb-1">☁️ النسخ الاحتياطي — Google Drive</h3>
         <p class="text-[11px] font-bold text-emerald-800 dark:text-emerald-300 leading-relaxed">هذا أهم قسم لحماية بياناتك. ارفع نسخة إلى حسابك على جوجل درايف قبل تغيير الجهاز أو حذف التطبيق.</p>
@@ -3797,7 +3915,20 @@ function openSubScreen(kind) {
           <label class="flex items-center gap-1.5 cursor-pointer"><input type="radio" name="g-sync-mode" value="MONTHLY" ${g.driveSyncMode === 'MONTHLY' ? 'checked' : ''} class="check-sky" /><span>ملف جديد شهرياً</span></label>
         </div>
       </div>
+      </details>
 
+      <details class="set-fold">
+        <summary>الأمان وحماية التطبيق</summary>
+      <div class="dm-panel p-3.5 space-y-3">
+        <h3 class="dm-head text-xs mb-1">🔐 الأمان وحماية التطبيق</h3>
+        <div class="flex items-center justify-between"><span>الحماية بالبصمة الحيوية</span><label class="sky-switch"><input type="checkbox" id="g-fp" ${g.fingerprint ? 'checked' : ''} onchange="syncFingerprintToggle(this.checked)" /><span class="sky-slider"></span></label></div>
+        <div class="flex items-center justify-between"><span>الحماية بكلمة مرور / PIN</span><label class="sky-switch"><input type="checkbox" id="g-pw" ${g.passwordLock ? 'checked' : ''} onchange="syncPasswordLockToggle(this.checked)" /><span class="sky-slider"></span></label></div>
+        <div id="pa-pin-card"></div>
+      </div>
+      </details>
+
+      <details class="set-fold">
+        <summary>شكل الدفتر والإدخال</summary>
       <!-- Section 1: Accounts, Categories & Identity -->
       <div class="dm-panel p-3.5 space-y-2">
         <h3 class="dm-head text-xs mb-1">📂 إدارة الحسابات والهوية والتصنيفات</h3>
@@ -3826,14 +3957,6 @@ function openSubScreen(kind) {
           <button type="button" onclick="openSubScreen('SORTING')" class="dm-btn-soft min-h-11 px-3 text-right">⇅ طرق ترتيب الحسابات والعمليات</button>
           <button type="button" onclick="openSubScreen('ABOUT')" class="dm-btn-soft min-h-11 px-3 text-right">ℹ️ عن التطبيق</button>
         </div>
-      </div>
-
-      <!-- Section 3: Security & Protection -->
-      <div class="dm-panel p-3.5 space-y-3">
-        <h3 class="dm-head text-xs mb-1">🔐 الأمان وحماية التطبيق</h3>
-        <div class="flex items-center justify-between"><span>الحماية بالبصمة الحيوية</span><label class="sky-switch"><input type="checkbox" id="g-fp" ${g.fingerprint ? 'checked' : ''} onchange="syncFingerprintToggle(this.checked)" /><span class="sky-slider"></span></label></div>
-        <div class="flex items-center justify-between"><span>الحماية بكلمة مرور / PIN</span><label class="sky-switch"><input type="checkbox" id="g-pw" ${g.passwordLock ? 'checked' : ''} onchange="syncPasswordLockToggle(this.checked)" /><span class="sky-slider"></span></label></div>
-        <div id="pa-pin-card"></div>
       </div>
 
       <!-- Section 4: Operations & Interface Settings -->
@@ -3869,6 +3992,8 @@ function openSubScreen(kind) {
           <span>📅 الإغلاق السنوي للحسابات وترحيل الأرصدة</span><span class="text-slate-400">›</span>
         </button>
       </div>
+
+      </details>
 
       <!-- Save Button -->
       <button type="button" onclick="saveGeneral()" class="dm-btn w-full h-12 text-sm cursor-pointer">حفظ جميع الإعدادات 💾</button>
@@ -4904,6 +5029,10 @@ window.handleAndroidBack = function () {
   const quickModal = document.getElementById('modal-quick-input');
   if (quickModal && !quickModal.classList.contains('hidden')) {
     closeQuickInput(); return true;
+  }
+  const personActions = document.getElementById('modal-person-actions');
+  if (personActions && !personActions.classList.contains('hidden')) {
+    closePersonActionsMenu(); return true;
   }
   const editPersonModal = document.getElementById('modal-edit-person');
   if (editPersonModal && !editPersonModal.classList.contains('hidden')) {

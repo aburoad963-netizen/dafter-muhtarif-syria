@@ -27,8 +27,13 @@
 
     const styleEl = document.createElement('style');
     styleEl.textContent = `
-        .pa-bio-btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; margin-bottom:14px; padding:10px 20px; border-radius:8px; background:#16324A; color:#fff; font-weight:800; font-size:13px; border:0; cursor:pointer; }
+        .pa-bio-btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; margin-bottom:14px; padding:12px 22px; border-radius:999px; background:#16324A; color:#F6E7B8; font-weight:800; font-size:13px; border:0; cursor:pointer; box-shadow:0 0 0 0 rgba(246,231,184,.35); }
         .pa-bio-btn:active { transform:scale(.97); }
+        .pa-bio-btn.is-glow { animation: pa-bio-glow 1.4s ease-in-out infinite; }
+        @keyframes pa-bio-glow {
+            0%, 100% { box-shadow: 0 0 8px 2px rgba(246,231,184,.35), 0 0 0 0 rgba(31,111,134,.2); }
+            50% { box-shadow: 0 0 22px 10px rgba(246,231,184,.75), 0 0 36px 14px rgba(31,111,134,.35); }
+        }
     `;
     document.head.appendChild(styleEl);
 
@@ -59,6 +64,8 @@
 
     window.onBiometricResult = function (ok, msg) {
         setTimeout(() => { window.__paBioInFlight = false; }, 1200);
+        const glowBtn = document.getElementById('bio-unlock-btn');
+        if (glowBtn) glowBtn.classList.remove('is-glow');
         if (ok) {
             if (window.__paBioRestorePending) {
                 window.__paBioRestorePending = false;
@@ -95,8 +102,14 @@
             return;
         }
         window.__paBioInFlight = true;
+        const glowBtn = document.getElementById('bio-unlock-btn');
+        if (glowBtn) glowBtn.classList.add('is-glow');
         try { bridge().authenticateBiometric('فتح دفتر محترف سوريا', 'استخدم بصمتك أو قفل الشاشة'); }
-        catch (e) { window.__paBioInFlight = false; try { showToast('تعذر تشغيل البصمة', true); } catch (e2) {} }
+        catch (e) {
+            window.__paBioInFlight = false;
+            if (glowBtn) glowBtn.classList.remove('is-glow');
+            try { showToast('تعذر تشغيل البصمة', true); } catch (e2) {}
+        }
     };
 
     function decorateLockScreen() {
@@ -113,26 +126,18 @@
             btn.onclick = () => window.startBiometricUnlock();
             if (err) err.insertAdjacentElement('afterend', btn);
         }
-        let restoreBtn = document.getElementById('bio-restore-btn');
-        if (!restoreBtn) {
-            restoreBtn = document.createElement('button');
-            restoreBtn.type = 'button';
-            restoreBtn.id = 'bio-restore-btn';
-            restoreBtn.className = 'pa-bio-btn';
-            restoreBtn.style.background = '#1F6F86';
-            restoreBtn.innerHTML = '<span>☝️</span> استعادة البصمة';
-            restoreBtn.onclick = () => window.restoreFingerprintOnLock();
-            if (btn && btn.parentNode) btn.insertAdjacentElement('afterend', restoreBtn);
-            else if (err) err.insertAdjacentElement('afterend', restoreBtn);
-        }
+        const leftoverRestore = document.getElementById('bio-restore-btn');
+        if (leftoverRestore) leftoverRestore.remove();
+        btn.onclick = () => {
+            if (enabled()) window.startBiometricUnlock();
+            else window.restoreFingerprintOnLock();
+        };
         const st = status();
         const available = st === 'available';
         const bioOn = enabled() && available;
         btn.classList.toggle('hidden', !available);
         btn.style.display = available ? '' : 'none';
-        restoreBtn.classList.remove('hidden');
-        restoreBtn.style.display = '';
-        restoreBtn.innerHTML = '<span>☝️</span> ' + (bioOn ? 'لم يظهر زر البصمة؟ استعادة' : 'استعادة البصمة');
+        btn.innerHTML = '<span>☝️</span> فتح بالبصمة';
         const pinOn = hasPin();
         const pad = document.getElementById('pin-keypad');
         const dots = document.getElementById('pin-dots-container');
@@ -147,7 +152,10 @@
     if (typeof origShow === 'function') {
         window.showPinLockScreen = function () {
             origShow.apply(this, arguments);
-            if (decorateLockScreen() && !window.__paBioInFlight) setTimeout(window.startBiometricUnlock, 350);
+            const bioOn = decorateLockScreen();
+            const glowBtn = document.getElementById('bio-unlock-btn');
+            if (glowBtn && bioOn) glowBtn.classList.add('is-glow');
+            if (bioOn && !window.__paBioInFlight) setTimeout(window.startBiometricUnlock, 350);
         };
     }
 
@@ -189,7 +197,7 @@
             <div class="flex items-center justify-between gap-3">
                 <div class="flex-1">
                     <h3 class="font-black text-sm text-slate-900 dark:text-white mb-0.5">☝️ فتح التطبيق بالبصمة</h3>
-                    <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">يُطلب التحقق بالبصمة عند فتح التطبيق فقط، دون قفل تلقائي. إن اختفى الزر من شاشة القفل استخدم «استعادة البصمة». الحالة: <b class="text-[#0086B8] dark:text-sky-400">${txt}</b></p>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">يُطلب التحقق بالبصمة عند فتح التطبيق فقط، دون قفل تلقائي. الحالة: <b class="text-[#16324A] dark:text-[#F6E7B8]">${txt}</b></p>
                 </div>
                 <label class="sky-switch"><input type="checkbox" id="bio-toggle" ${isChecked ? 'checked' : ''} ${st === 'available' || isChecked ? '' : 'disabled'}><span class="sky-slider"></span></label>
             </div>`;

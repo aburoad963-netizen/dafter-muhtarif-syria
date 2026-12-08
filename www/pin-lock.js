@@ -136,10 +136,17 @@
         const pad = document.getElementById('pin-keypad');
         if (!pad) return;
         pad.setAttribute('dir', 'ltr');
-        const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'];
-        pad.innerHTML = keys.map(k => {
-            if (k === '') return '<div></div>';
-            return `<button type="button" data-key="${k}" class="h-14 rounded-xl bg-slate-800 hover:bg-slate-700 active:bg-slate-600 text-white text-xl font-black transition cursor-pointer">${k}</button>`;
+        const keys = [
+            { k: '1' }, { k: '2' }, { k: '3' },
+            { k: '4' }, { k: '5' }, { k: '6' },
+            { k: '7' }, { k: '8' }, { k: '9' },
+            { k: '', extra: 'pin-key-spacer' },
+            { k: '0', extra: 'pin-key-zero' },
+            { k: '⌫', extra: 'pin-key-back' }
+        ];
+        pad.innerHTML = keys.map(item => {
+            if (!item.k) return `<div class="pin-key pin-key-spacer" aria-hidden="true"></div>`;
+            return `<button type="button" data-key="${item.k}" class="pin-key ${item.extra || ''}">${item.k}</button>`;
         }).join('');
         pad.querySelectorAll('[data-key]').forEach(btn => {
             btn.onclick = () => {
@@ -209,7 +216,7 @@
                 <h3 class="font-black text-sm text-slate-900 dark:text-white mb-1">🔐 قفل التطبيق (PIN) مُفعَّل</h3>
                 <p class="text-[11px] text-slate-500 dark:text-slate-400 mb-3">سيُطلب رمز PIN عند فتح التطبيق. استخدم «قفل الآن» إذا أردت قفل الشاشة يدوياً.</p>
                 <div class="flex flex-wrap gap-2">
-                    <button type="button" id="test-pin-lock-btn" class="h-10 px-3.5 rounded-xl bg-sky-50 dark:bg-sky-950/60 text-[#0086B8] dark:text-sky-400 border border-sky-200 dark:border-sky-800 font-bold text-xs cursor-pointer">قفل الآن</button>
+                    <button type="button" id="test-pin-lock-btn" class="h-10 px-3.5 rounded-xl bg-[#efe8d8] dark:bg-slate-800 text-[#16324A] dark:text-[#F6E7B8] border border-[#d2c9b4] dark:border-slate-700 font-bold text-xs cursor-pointer">قفل الآن</button>
                     <button type="button" id="disable-pin-btn" class="h-10 px-3.5 rounded-xl bg-rose-50 dark:bg-rose-950 text-[#b91c1c] dark:text-rose-400 border border-rose-200 dark:border-rose-800 font-bold text-xs cursor-pointer">تعطيل القفل</button>
                 </div>`;
             const lockBtn = document.getElementById('test-pin-lock-btn');

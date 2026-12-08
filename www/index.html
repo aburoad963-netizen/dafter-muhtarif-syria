@@ -167,8 +167,8 @@
       #pin-lock-screen { justify-content: flex-start; }
       #pin-lock-screen > div:first-child { margin-bottom: 10px; }
       #pin-dots-container, #pin-error-msg { margin-bottom: 10px; }
-      #pin-keypad { gap: 6px; }
-      #pin-keypad button { min-height: 42px; }
+      .pin-keypad { gap: 8px; grid-template-columns: repeat(3, 52px); }
+      .pin-key { width: 52px; height: 52px; min-width: 52px !important; min-height: 52px !important; font-size: 18px; }
       .signature-canvas { height: 150px; }
     }
 
@@ -424,6 +424,10 @@
           <span>البيانات الشخصية</span>
           <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" d="M12 12a4 4 0 100-8 4 4 0 000 8z"/><path stroke-linecap="round" d="M4 20a8 8 0 0116 0"/></svg>
         </button>
+        <button type="button" onclick="closeDrawer(); openReportsModal()" class="drawer-item">
+          <span>التقارير</span>
+          <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" d="M7 3h8l5 5v13a1 1 0 01-1 1H7a1 1 0 01-1-1V4a1 1 0 011-1z"/><path stroke-linecap="round" d="M14 3v6h6M8 13h8M8 17h5"/></svg>
+        </button>
         <button type="button" onclick="closeDrawer(); openSubScreen('GENERAL')" class="drawer-item">
           <span>الإعدادات</span>
           <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path stroke-linecap="round" d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 01-4 0v-.1A1.7 1.7 0 008.9 19.4a1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1A1.7 1.7 0 004.6 15a1.7 1.7 0 00-1.5-1H3a2 2 0 010-4h.1A1.7 1.7 0 004.6 8.9a1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1A1.7 1.7 0 008.9 4.6a1.7 1.7 0 001-1.5V3a2 2 0 014 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 010 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>
@@ -475,9 +479,6 @@
           </button>
           <button type="button" onclick="toggleHideBalances()" id="btn-hide-balances" aria-label="إخفاء الأرصدة" title="إخفاء الأرصدة" class="orig-tool">
             <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
-          </button>
-          <button type="button" onclick="openReportsModal()" aria-label="تصدير PDF / Excel" title="تصدير" class="orig-tool">
-            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" d="M7 3h8l5 5v13a1 1 0 01-1 1H7a1 1 0 01-1-1V4a1 1 0 011-1z"/><path stroke-linecap="round" d="M14 3v6h6M8 13h8M8 17h5"/></svg>
           </button>
           <button type="button" onclick="toggleOverflowMenu()" aria-label="المزيد" title="المزيد" class="orig-tool">
             <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg>
@@ -538,19 +539,13 @@
     <!-- ======================================================= -->
     <div id="overflow-backdrop" onclick="closeOverflowMenu()" class="absolute inset-0 z-40 hidden bg-black/20">
       <div onclick="event.stopPropagation()" class="overflow-menu-panel absolute left-2.5 w-64 bg-white dark:bg-[#1E293B] rounded-xl shadow-2xl border border-slate-200 dark:border-slate-700 py-1 text-xs font-bold text-slate-800 dark:text-slate-100 divide-y divide-slate-100 dark:divide-slate-700/70">
-        <button type="button" onclick="closeOverflowMenu(); toggleSearchBar()" class="w-full px-4 py-2.5 text-right hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">البحث في جميع الحسابات والتفاصيل</button>
-        <button type="button" onclick="closeOverflowMenu(); exportBackupJSON()" class="w-full px-4 py-2.5 text-right hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">إرسال قاعدة البيانات</button>
-        <button type="button" onclick="closeOverflowMenu(); openReportsModal()" class="w-full px-4 py-2.5 text-right hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">تصدير تقرير</button>
-        <button type="button" onclick="closeOverflowMenu(); cycleSortAccounts()" class="w-full px-4 py-2.5 text-right hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">طريقة ترتيب الحسابات (<span id="sort-mode-label">الافتراضي</span>)</button>
-        <button type="button" onclick="closeOverflowMenu(); cycleBalanceView()" class="w-full px-4 py-2.5 text-right hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">طريقة عرض الرصيد في التصنيف (<span id="balance-view-label">ملخص</span>)</button>
-        <button type="button" onclick="closeOverflowMenu(); openSubScreen('SORTING')" class="w-full px-4 py-2.5 text-right hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">طريقة ترتيب التصنيفات</button>
-        <button type="button" onclick="closeOverflowMenu(); openSubScreen('GENERAL')" class="w-full px-4 py-2.5 text-right hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">الإعـدادت</button>
-        <button type="button" onclick="closeOverflowMenu(); openCategoryPickerModal()" class="w-full px-4 py-2.5 text-right hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">الإنتقال إلى تصنيف</button>
+        <button type="button" onclick="closeOverflowMenu(); cycleSortAccounts()" class="w-full px-4 py-2.5 text-right hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">ترتيب الحسابات (<span id="sort-mode-label">الافتراضي</span>)</button>
+        <button type="button" onclick="closeOverflowMenu(); cycleBalanceView()" class="w-full px-4 py-2.5 text-right hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">عرض الرصيد (<span id="balance-view-label">ملخص</span>)</button>
+        <button type="button" onclick="closeOverflowMenu(); openSubScreen('SORTING')" class="w-full px-4 py-2.5 text-right hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">ترتيب التصنيفات</button>
         <button type="button" onclick="closeOverflowMenu(); toggleBatchKashfMode(true)" class="w-full px-4 py-2.5 text-right hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">كشف مجمّع لعدة حسابات</button>
         <button type="button" onclick="closeOverflowMenu(); openMergeDuplicatesModal()" class="w-full px-4 py-2.5 text-right hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">دمج الحسابات المتكررة</button>
         <button type="button" onclick="closeOverflowMenu(); shareAppText()" class="w-full px-4 py-2.5 text-right hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">شارك التطبيق</button>
         <button type="button" onclick="closeOverflowMenu(); rateApp()" class="w-full px-4 py-2.5 text-right hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">إمنحنا خمس نجمات</button>
-        <button type="button" onclick="closeOverflowMenu(); openSubScreen('ABOUT')" class="w-full px-4 py-2.5 text-right hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">حول التطبيق</button>
       </div>
     </div>
 
@@ -576,9 +571,9 @@
           <input type="hidden" id="tx-edit-id" />
 
           <div class="tx-voucher-head flex items-center gap-1">
-            <button type="button" onclick="closeAddTxModal()" aria-label="رجوع" class="w-11 h-11 rounded-lg hover:bg-black/5 flex items-center justify-center text-[#00AAE4] font-black text-lg cursor-pointer shrink-0">→</button>
-            <h2 id="add-modal-title" class="flex-1 min-w-0 mx-1 my-1.5 py-1.5 px-2 rounded-[5px] bg-[#00AAE4] border border-[#5089C1] text-white text-[18px] font-black text-center truncate shadow-[0_2px_5px_rgba(0,0,0,0.22)]">إضافة حساب جديد</h2>
-            <button type="button" onclick="hideKeyboard()" aria-label="إخفاء لوحة المفاتيح" title="إخفاء لوحة المفاتيح" class="w-11 h-11 rounded-lg hover:bg-black/5 flex items-center justify-center text-[#00AAE4] cursor-pointer shrink-0">
+            <button type="button" onclick="closeAddTxModal()" aria-label="رجوع" class="w-11 h-11 rounded-lg hover:bg-black/5 flex items-center justify-center text-[#16324A] font-black text-lg cursor-pointer shrink-0">→</button>
+            <h2 id="add-modal-title" class="flex-1 min-w-0 mx-1 my-1.5 py-1.5 px-2 rounded-[5px] bg-[#16324A] border border-[#5089C1] text-white text-[18px] font-black text-center truncate shadow-[0_2px_5px_rgba(0,0,0,0.22)]">إضافة حساب جديد</h2>
+            <button type="button" onclick="hideKeyboard()" aria-label="إخفاء لوحة المفاتيح" title="إخفاء لوحة المفاتيح" class="w-11 h-11 rounded-lg hover:bg-black/5 flex items-center justify-center text-[#16324A] cursor-pointer shrink-0">
               <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                 <rect x="2" y="6" width="20" height="12" rx="2"/>
                 <path stroke-linecap="round" d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/>
@@ -598,10 +593,10 @@
           </div>
 
           <div class="tx-row-name flex items-center gap-1.5">
-            <button type="button" onclick="pickContactForAccount()" title="اختيار من جهات الاتصال" class="w-9 h-9 rounded-full flex items-center justify-center text-[#00AAE4] cursor-pointer shrink-0">
+            <button type="button" onclick="pickContactForAccount()" title="اختيار من جهات الاتصال" class="w-9 h-9 rounded-full flex items-center justify-center text-[#16324A] cursor-pointer shrink-0">
               <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M12 12a4 4 0 100-8 4 4 0 000 8zm0 2c-3.31 0-8 1.66-8 5v1h16v-1c0-3.34-4.69-5-8-5z"/></svg>
             </button>
-            <input type="text" id="tx-name" list="persons-datalist" required placeholder="إسم الحساب" class="flex-1 h-11 px-3 dm-field text-center text-slate-900 dark:text-white font-bold focus:outline-none focus:border-[#00AAE4]" />
+            <input type="text" id="tx-name" list="persons-datalist" required placeholder="إسم الحساب" class="flex-1 h-11 px-3 dm-field text-center text-slate-900 dark:text-white font-bold focus:outline-none focus:border-[#16324A]" />
             <datalist id="persons-datalist"></datalist>
           </div>
 
@@ -655,14 +650,14 @@
             <button type="button" onclick="applyTxTemplate('أجور')">أجور</button>
           </div>
           <div class="tx-row-details flex items-center gap-1.5">
-            <button type="button" onclick="txImageAdd()" title="إرفاق صورة" class="w-9 h-9 flex items-center justify-center text-[#00AAE4] cursor-pointer shrink-0">
+            <button type="button" onclick="txImageAdd()" title="إرفاق صورة" class="w-9 h-9 flex items-center justify-center text-[#16324A] cursor-pointer shrink-0">
               <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M9 3l-1.5 2H5a2 2 0 00-2 2v11a2 2 0 002 2h14a2 2 0 002-2V7a2 2 0 00-2-2h-2.5L15 3H9zm3 5a5 5 0 110 10 5 5 0 010-10zm0 2a3 3 0 100 6 3 3 0 000-6z"/></svg>
             </button>
             <input type="text" id="tx-details" placeholder="البيان / التفاصيل" class="flex-1 h-11 px-3 dm-field text-center font-bold" />
           </div>
 
           <div class="tx-row-phone flex items-center gap-1.5">
-            <button type="button" onclick="pickContactForPhone()" title="اختيار من جهات الاتصال" class="w-9 h-9 rounded-full flex items-center justify-center text-[#00AAE4] cursor-pointer shrink-0">
+            <button type="button" onclick="pickContactForPhone()" title="اختيار من جهات الاتصال" class="w-9 h-9 rounded-full flex items-center justify-center text-[#16324A] cursor-pointer shrink-0">
               <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M12 12a4 4 0 100-8 4 4 0 000 8zm0 2c-3.31 0-8 1.66-8 5v1h16v-1c0-3.34-4.69-5-8-5z"/></svg>
             </button>
             <input type="tel" id="tx-phone" placeholder="رقم الهاتف" class="flex-1 h-11 px-3 dm-field text-center font-bold" />
@@ -671,10 +666,10 @@
           <!-- صورة الحساب -->
           <div id="tx-image-wrap" class="flex items-stretch gap-1.5 h-[150px] p-2.5 rounded-[10px] bg-white/60 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700">
             <div class="flex flex-col items-center justify-center gap-1.5 shrink-0">
-              <button type="button" onclick="txImageAdd()" title="اختيار صورة" class="w-10 h-10 flex items-center justify-center text-[#00AAE4] cursor-pointer">
+              <button type="button" onclick="txImageAdd()" title="اختيار صورة" class="w-10 h-10 flex items-center justify-center text-[#16324A] cursor-pointer">
                 <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 3.5l4 4L7 21H3v-4L16.5 3.5z"/></svg>
               </button>
-              <button type="button" onclick="txImageRotate()" title="تدوير الصورة" class="w-10 h-10 flex items-center justify-center text-[#00AAE4] cursor-pointer">
+              <button type="button" onclick="txImageRotate()" title="تدوير الصورة" class="w-10 h-10 flex items-center justify-center text-[#16324A] cursor-pointer">
                 <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v6h6M20 20v-6h-6M4.5 15a8 8 0 0014 2M19.5 9a8 8 0 00-14-2"/></svg>
               </button>
               <button type="button" onclick="txImageDelete()" title="حذف الصورة" class="w-10 h-10 flex items-center justify-center text-[#C13636] cursor-pointer">
@@ -690,7 +685,7 @@
           <label class="kashf-opt tx-attach-kashf"><input type="checkbox" id="tx-attach-kashf" /> إرفاق الصورة بالحركة في الكشف</label>
 
           <div class="pt-1 flex items-center justify-end gap-2">
-            <button type="submit" class="tx-save-btn h-11 px-8 rounded-lg bg-[#00AAE4] text-white text-sm font-black cursor-pointer">حفظ الحركة</button>
+            <button type="submit" class="tx-save-btn h-11 px-8 rounded-lg bg-[#16324A] text-white text-sm font-black cursor-pointer">حفظ الحركة</button>
           </div>
         </form>
       </div>
@@ -721,7 +716,7 @@
           <button type="button" onclick="closeBackupFilesModal()" class="w-8 h-8 rounded-[5px] bg-white/15 font-black cursor-pointer">✕</button>
         </div>
         <div class="p-3 space-y-3">
-          <input id="backup-files-search" oninput="renderBackupFilesList()" placeholder="بحث" class="w-full h-10 px-3 dm-field font-bold focus:outline-none focus:border-[#00AAE4]" />
+          <input id="backup-files-search" oninput="renderBackupFilesList()" placeholder="بحث" class="w-full h-10 px-3 dm-field font-bold focus:outline-none focus:border-[#16324A]" />
           <div id="backup-files-list" class="space-y-2"></div>
         </div>
       </div>
@@ -996,8 +991,10 @@
           <button type="button" onclick="closeTxDetail()" aria-label="إغلاق" class="w-8 h-8 rounded-lg bg-white/15 font-black cursor-pointer">✕</button>
         </div>
         <div id="tx-detail-body" class="p-4 space-y-1.5 text-xs font-bold leading-relaxed text-slate-800 dark:text-slate-100"></div>
-        <div class="p-3 pt-0 flex items-center gap-2">
-          <button type="button" onclick="shareTxDetail()" aria-label="مشاركة التفاصيل" title="مشاركة التفاصيل" class="flex-1 h-11 rounded-xl bg-[#25D366] text-white font-black flex items-center justify-center gap-2 cursor-pointer">
+        <div class="p-3 pt-0 grid grid-cols-2 gap-2">
+          <button type="button" onclick="editActiveTxDetail()" class="h-11 rounded-xl bg-[#16324A] text-white font-black cursor-pointer">تعديل</button>
+          <button type="button" onclick="deleteActiveTxDetail()" class="h-11 rounded-xl bg-rose-600 text-white font-black cursor-pointer">حذف</button>
+          <button type="button" onclick="shareTxDetail()" aria-label="مشاركة التفاصيل" title="مشاركة التفاصيل" class="h-11 rounded-xl bg-[#25D366] text-white font-black flex items-center justify-center gap-2 cursor-pointer">
             <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2a10 10 0 00-8.6 15.1L2 22l5-1.3A10 10 0 1012 2zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .1-1.7-.1-.4-.1-1-.3-1.7-.6-2.9-1.3-4.8-4.3-4.9-4.5-.1-.2-1.2-1.6-1.2-3s.7-2.1 1-2.4c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 1.9c.1.2.1.4 0 .5l-.3.5c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.4 2.4 1.5.3.1.5.1.7-.1l.8-.9c.2-.2.4-.2.6-.1l1.8.9c.3.1.5.2.5.3.1.1.1.7-.1 1.3z"/></svg>
             مشاركة
           </button>
@@ -1023,6 +1020,22 @@
       <div id="sub-body" class="flex-1 overflow-y-auto p-3 space-y-2.5 pb-20 text-xs font-bold"></div>
 
       <button type="button" id="sub-fab" onclick="handleSubFab()" class="hidden absolute bottom-5 w-14 h-14 rounded-full bg-[#16324A] hover:bg-[#0E2233] text-[#F6E7B8] shadow-xl flex items-center justify-center text-2xl font-black cursor-pointer">+</button>
+    </div>
+
+    <!-- ======================================================= -->
+    <!-- PERSON LONG-PRESS ACTIONS                               -->
+    <!-- ======================================================= -->
+    <div id="modal-person-actions" onclick="closePersonActionsMenu()" class="modal-layer absolute inset-0 z-[78] hidden items-center justify-center bg-black/55 p-4">
+      <div onclick="event.stopPropagation()" class="w-full max-w-[320px] bg-[#EEF2F4] dark:bg-[#0F172A] rounded-[12px] shadow-2xl overflow-hidden border border-slate-200 dark:border-slate-700">
+        <div class="dm-head mx-2.5 mt-2 px-3 py-2">
+          <h3 id="person-actions-title" class="text-sm font-black truncate">الحساب</h3>
+        </div>
+        <div class="p-2.5 space-y-2">
+          <button type="button" onclick="editPersonFromList()" class="w-full h-11 rounded-xl bg-[#16324A] text-white font-black cursor-pointer">تعديل</button>
+          <button type="button" onclick="deletePersonFromList()" class="w-full h-11 rounded-xl bg-rose-600 text-white font-black cursor-pointer">حذف</button>
+          <button type="button" onclick="closePersonActionsMenu()" class="w-full h-11 dm-btn-soft font-black cursor-pointer">إلغاء</button>
+        </div>
+      </div>
     </div>
 
     <!-- ======================================================= -->
@@ -1102,7 +1115,7 @@
     <div id="modal-quick-input" onclick="closeQuickInput()" class="modal-layer absolute inset-0 z-[80] hidden items-center justify-center bg-black/55 p-4">
       <div onclick="event.stopPropagation()" class="w-full max-w-[330px] bg-[#EEF2F4] dark:bg-[#0F172A] rounded-[10px] shadow-2xl p-4 space-y-3 border border-slate-200 dark:border-slate-700">
         <h3 id="quick-input-title" class="dm-head text-sm text-center">إضافة</h3>
-        <input type="text" id="quick-input-field" onkeydown="if(event.key==='Enter')confirmQuickInput()" class="w-full h-10 px-3 dm-field text-xs font-bold focus:outline-none focus:border-[#00AAE4]" />
+        <input type="text" id="quick-input-field" onkeydown="if(event.key==='Enter')confirmQuickInput()" class="w-full h-10 px-3 dm-field text-xs font-bold focus:outline-none focus:border-[#16324A]" />
         <div class="flex gap-2">
           <button type="button" onclick="confirmQuickInput()" class="flex-1 h-10 dm-btn text-xs cursor-pointer">حفظ</button>
           <button type="button" onclick="closeQuickInput()" class="h-10 px-4 dm-btn-soft text-xs cursor-pointer">إلغاء</button>
@@ -1232,9 +1245,8 @@
     <!-- رسالة الخطأ -->
     <div id="pin-error-msg" class="text-rose-400 text-sm font-bold mb-4 min-h-[20px]"></div>
     <button type="button" id="bio-unlock-btn" class="pa-bio-btn hidden" onclick="if(window.startBiometricUnlock) startBiometricUnlock()"><span>☝️</span> فتح بالبصمة</button>
-    <button type="button" id="bio-restore-btn" class="pa-bio-btn" style="background:#1F6F86" onclick="if(window.restoreFingerprintOnLock) restoreFingerprintOnLock()"><span>☝️</span> استعادة البصمة</button>
     <!-- لوحة المفاتيح -->
-    <div id="pin-keypad" class="grid grid-cols-3 gap-3 w-64" dir="ltr"></div>
+    <div id="pin-keypad" class="pin-keypad" dir="ltr"></div>
   </div>
 
   <!-- بطاقة إعداد PIN في الإعدادات -->

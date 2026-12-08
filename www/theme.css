@@ -92,6 +92,26 @@ body, #app-shell, #screen-main, #screen-ledger, #screen-sub {
 
 .dm-counter { background: var(--ink); color: var(--gold); border-radius: 4px; font-weight: 700; }
 
+.set-fold {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--sheet);
+  overflow: hidden;
+}
+.set-fold + .set-fold { margin-top: 10px; }
+.set-fold > summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 12px 14px;
+  font-weight: 800;
+  font-size: 13px;
+  background: var(--ink);
+  color: #fff;
+}
+.set-fold > summary::-webkit-details-marker { display: none; }
+.set-fold[open] > summary { border-bottom: 1px solid rgba(215,196,154,.28); }
+.set-fold > .dm-panel { margin: 10px; }
+
 #header-cat-btn, #clear-filter-btn, .dm-head > button, .icon-row button,
 .orig-tool, .orig-acct-add, .orig-main-add, .pro-icon {
   min-width: 0;
@@ -801,6 +821,33 @@ body, #app-shell, #screen-main, #screen-ledger, #screen-sub {
   direction: ltr;
   unicode-bidi: isolate;
 }
+.pin-keypad {
+  display: grid;
+  grid-template-columns: repeat(3, 68px);
+  gap: 12px;
+  width: max-content;
+  max-width: 100%;
+  margin: 0 auto;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+.pin-key {
+  width: 68px;
+  height: 68px;
+  min-width: 68px !important;
+  min-height: 68px !important;
+  border: 0;
+  border-radius: 50%;
+  background: #1e293b;
+  color: #fff;
+  font-size: 22px;
+  font-weight: 900;
+  cursor: pointer;
+}
+.pin-key:active { background: #334155; transform: scale(.96); }
+.pin-key-zero { background: #16324A; box-shadow: 0 0 0 2px #F6E7B8 inset; }
+.pin-key-back { background: #0f172a; font-size: 18px; }
+.pin-key-spacer { visibility: hidden; pointer-events: none; }
 #pin-dots-container { direction: ltr; }
 #pin-set-input { direction: ltr; text-align: center; }
 
